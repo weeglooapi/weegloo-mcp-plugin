@@ -1,6 +1,6 @@
 ---
 name: weegloo-space-role
-description: SpaceRole and ServiceUserRole permission rules — scope ContentType, Content, Media and Script with the contentType, createdBy, tag and self filters, plus the SpaceRole `settings` axis (SETTING_*) gating Space config: Webhook, Locale, ServiceLogin, SpaceRole, SpaceMembership, WebHosting, DeliveryAccessToken, SpaceAccessToken, EmailAccount, Tag, app install, usage monitoring, Scheduler. Script adds Execute (call /execute, own a Scheduler). Use for least-privilege roles, per-user private Content (`createdBy :self`), Script Execute (any / own / one specific via `self`), member-scoped ACMA/ACDA access. 권한, 역할, 접근 제어, 관리자 권한, 내 것만 보이게.
+description: SpaceRole and ServiceUserRole permission rules — scope ContentType, Content, Media, Script and Realtime with the contentType, createdBy, tag and self filters, plus the SpaceRole `settings` axis (SETTING_*) gating Space config: Webhook, Locale, ServiceLogin, SpaceRole, SpaceMembership, WebHosting, DeliveryAccessToken, SpaceAccessToken, EmailAccount, Tag, app install, usage monitoring, Scheduler. Script adds Execute (call /execute, own a Scheduler). Use for least-privilege roles, per-user private Content (`createdBy :self`), Script Execute (any / own / one specific via `self`), member-scoped ACMA/ACDA access. 권한, 역할, 접근 제어, 관리자 권한, 내 것만 보이게.
 ---
 
 # Weegloo — SpaceRole & ServiceUserRole (`createdBy` filters)
@@ -33,6 +33,7 @@ Both **`SpaceRole`** and **`ServiceUserRole`** define these permission maps:
 | `content` | **Content** entries |
 | `media` | **Media** assets |
 | `script` | **Script** resources (declarative backend endpoints — `weegloo-script`) |
+| `realtime` | **Realtime** — connecting to it (`Execute`) and managing it (`weegloo-realtime`) |
 
 **A `ServiceUserRole` accepts only a subset of the actions — the rest are rejected at save (`WGL400076`), not silently ignored.** ACMA and ACDA expose no publish, unpublish, archive or unarchive endpoint (ACMA publishes on create and unpublishes on delete by itself), so `cma_CreateServiceUserRole` / `cma_UpdateServiceUserRole` / patch refuse those action keys outright:
 
@@ -41,12 +42,13 @@ Both **`SpaceRole`** and **`ServiceUserRole`** define these permission maps:
 | `contentType` | **`Read` only** — not even `All` |
 | `content`, `media` | `All`, `Create`, `Read`, `Edit`, `Delete` |
 | `script` | those, plus **`Execute`** |
+| `realtime` | **`Execute` only**, filtered by `self` only |
 
 `Save`, `Publish`, `Unpublish`, `Archive` and `Unarchive` are rejected on **every** map. A **`SpaceRole`** is unaffected — it keeps the full action set, because CMA does expose those operations.
 
 Each map lists **actions** (a `SpaceRole` takes them all; a `ServiceUserRole` only the subset above). Content/Media/ContentType use `Read`, `Create`, `Edit` (`Save` is an accepted
 alias of `Edit`), `Delete`, `Publish`, `Unpublish`, `Archive`, `Unarchive`, `All`. **`script` additionally supports `Execute`**
-(the right to call a Script's `/execute`) — an action unique to Script. Under each action,
+(the right to call a Script's `/execute`); **`realtime`** also takes `Execute` (the right to connect), beside `Create` / `Read` / `Edit` / `Delete` / `All` (`weegloo-realtime`). Under each action,
 **`Allow`** or **`Deny`** holds an array of **filter rules**.
 
 | Filter key | Purpose |
@@ -54,7 +56,7 @@ alias of `Edit`), `Delete`, `Publish`, `Unpublish`, `Archive`, `Unarchive`, `All
 | `contentType` | Limit to one **ContentType** (`Refer` with `targetType: "ContentType"`) |
 | `createdBy` | Limit to resources **created by** a given user (`:self` for the caller) |
 | `tag` | Limit by **Tag** |
-| `self` | Limit to **one specific resource** by direct `Refer` (`sys.id` + `sys.targetType`) — "this exact entity", regardless of who created it. **Valid only on the `contentType` and `script` maps** (rejected on `content` / `media` at save with `WGL400020`). JSON shape and uses: **`references/script-permissions.md`**. |
+| `self` | Limit to **one specific resource** by direct `Refer` (`sys.id` + `sys.targetType`) — "this exact entity", regardless of who created it. **Valid only on the `contentType`, `script` and `realtime` maps** (rejected on `content` / `media` at save with `WGL400020`). JSON shape and uses: **`references/script-permissions.md`**. |
 
 An **empty `Allow` list `[]`** means the action applies to **all** resources of that kind (no filter). ⚠️ An **empty `Deny` list `[]` is NOT the mirror image — it denies *everything* of that kind** (blocks the action entirely), so `[]` does not universally mean "no filter."
 
@@ -227,4 +229,5 @@ Wire **`ServiceLogin.sys.defaultRole`** (or **`ServiceUser.roleOverride`**) to t
 - **`weegloo-script`** — Script `Execute` permission, the author unconditional-Allow gate, and async external-API jobs (Create vs `:self` Read/Delete split, no `Edit`).
 - **`weegloo-webhook`** — Webhook triggers that run a Script or POST to a URL.
 - **`weegloo-scheduler`** — `SETTING_SCHEDULER` + the `script.Execute` grant a Scheduler owner must keep.
+- **`weegloo-realtime`** — the `realtime` map: `Execute` to connect (all a `ServiceUserRole` may hold there), `self` for one Realtime.
 - **`weegloo-api-endpoints`** — API base URLs, docs index, `SpaceRole` reference link, and the CMA OpenAPI field shapes for **`CreateSpaceRole`** / **`CreateServiceUserRole`**.

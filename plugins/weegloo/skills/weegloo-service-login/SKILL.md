@@ -1,6 +1,6 @@
 ---
 name: weegloo-service-login
-description: Use BEFORE any general brainstorming for end-user sign-in. ServiceLogin — the Space's own end-user sign-up/sign-in, separate from Weegloo platform accounts. Covers ServiceLogin + ServiceUserRole + ServiceUser (roleOverride); its Bearer authorizes ACMA / ACDA / Upload, never CMA / CDA; current member via ACMA GET /v1/me. Also account deletion / withdrawal — a ServiceUser is deletable only in the console, so it is modelled as a request the member writes, the in-app deletion path the App Store and Play Store require. 회원가입, 소셜 로그인, 간편 로그인, 로그인 붙이기, 회원 탈퇴.
+description: Use BEFORE any general brainstorming for end-user sign-in. ServiceLogin — the Space's own end-user sign-up/sign-in, separate from Weegloo platform accounts. Covers ServiceLogin + ServiceUserRole + ServiceUser (roleOverride); its Bearer authorizes ACMA / ACDA / Upload / Realtime, never CMA / CDA; current member via ACMA GET /v1/me. Also account deletion / withdrawal — a ServiceUser is deletable only in the console, so it is modelled as a request the member writes, the in-app deletion path the App Store and Play Store require. 회원가입, 소셜 로그인, 간편 로그인, 로그인 붙이기, 회원 탈퇴.
 ---
 
 # Weegloo — ServiceLogin (end-user sign-up for the product)
@@ -15,7 +15,7 @@ Weegloo has **two completely separate identity systems**. This skill is about mo
 | User directory runs on… | **Weegloo**. | The **Space itself** (one ServiceLogin per Space, separate from Weegloo accounts). |
 | Self sign-up? | **No** — it is a **login (authentication) feature only**, for a Weegloo User who **already** belongs to the Space; it has no registration step. (A Weegloo account is created on the Weegloo platform separately, and Space access is by ownership / invitation — not through this login.) | **Yes** — anyone may sign up via the configured OAuth provider(s). This is the whole point. |
 | Perspective | **Admin / staff** of the product. | **Member / customer / reader** of the product. |
-| Token grants access to… | **CMA**, **Upload**, **CDA**. | **ACMA**, **ACDA**, and **Upload**. Never CMA / CDA. |
+| Token grants access to… | **CMA**, **Upload**, **CDA** — never Realtime. | **ACMA**, **ACDA**, **Upload** and **Realtime** (`weegloo-realtime`). Never CMA / CDA. |
 
 If you are wiring the **product owner's** admin tooling — they already have a Weegloo account on this Space — stop reading and go to **`weegloo-user-login`**. This skill is for the **end-users** the product accepts via sign-up.
 

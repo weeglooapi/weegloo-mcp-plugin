@@ -34,7 +34,7 @@ by direct reference — regardless of who created it. Its value is a **`Refer`**
   author); `self` = "**this one resource**" (fixed, by id) — independent of author.
 - **Contrast with `contentType`** (on Content): `contentType` scopes to a whole **type**; `self`
   scopes to a **single instance**.
-- **Valid only on the `contentType` and `script` maps** — using `self` on `content` or `media` is
+- **Valid only on the `contentType`, `script` and `realtime` maps** — using `self` on `content` or `media` is
   rejected at save (`WGL400020`). On `script` it is one of the two meaningful filters (with `createdBy`);
   on `contentType` it pins the rule to one specific ContentType.
 

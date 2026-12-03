@@ -35,11 +35,12 @@ git worktrees.
 
 ### teardown-order
 
-- **fact**: A teardown runs Content → ContentType → Space; Media and WebHosting block only the Space and are independent of the ContentType.
+- **fact**: A teardown runs Content → ContentType → Space; Media and WebHosting block only the Space and are independent of the ContentType. A Realtime goes after its namespaces and a RealtimeModule after the namespaces that run it; both block only the Space.
 - **owner**: `skills/weegloo-resource-deletion/SKILL.md`
 - **mentions**: `WGL422024|teardown is bottom-up|Teardown order`
   - `rules/weegloo-global-rules.mdc`
   - `rules/weegloo-resource-deletion.mdc`
+  - `skills/weegloo-realtime/SKILL.md`
   - `skills/weegloo-resource-deletion/SKILL.md`
   - `skills/weegloo-resource-deletion/references/space-reset.md`
 - **forbidden**: `(Media.{0,60}blocks its ContentType|blocks its Space and its ContentType|Content *(→|->) *Media *(→|->) *ContentType|Media.{0,3}before.{0,3}ContentType)` — puts Media in the ContentType dependency chain. `ContentTypeService.deleteContentType` checks `contentRepo.existsBySpaceAndContentType` and nothing else, and `core/model/Media.kt` carries no `contentType` field at all, so a Media never blocks a ContentType. The claim sends the agent hunting Media rows that were never the blocker. Present at `8bd9c85`.
@@ -53,6 +54,8 @@ git worktrees.
   - `rules/weegloo-global-rules.mdc`
   - `skills/weegloo-api-query-optimization/SKILL.md`
   - `skills/weegloo-cma-json-patch/SKILL.md`
+  - `skills/weegloo-realtime/SKILL.md`
+  - `skills/weegloo-realtime/references/custom-module.md`
   - `skills/weegloo-resource-deletion/SKILL.md`
   - `skills/weegloo-scheduler/SKILL.md`
   - `skills/weegloo-script/SKILL.md`
@@ -132,6 +135,7 @@ git worktrees.
   - `rules/weegloo-global-rules.mdc`
   - `skills/weegloo-cma-json-patch/SKILL.md`
   - `skills/weegloo-create-content-type/SKILL.md`
+  - `skills/weegloo-realtime/SKILL.md`
   - `skills/weegloo-scheduler/SKILL.md`
   - `skills/weegloo-script/SKILL.md`
   - `skills/weegloo-service-login-client/references/native-apps.md`

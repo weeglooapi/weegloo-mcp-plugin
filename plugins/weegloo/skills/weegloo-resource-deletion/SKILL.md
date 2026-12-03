@@ -1,6 +1,6 @@
 ---
 name: weegloo-resource-deletion
-description: Deleting a Weegloo resource fails while something still depends on it — Weegloo never force-deletes and never cascades upward. Covers Space teardown order (only ContentType, Content, Media and WebHosting block a Space), the ContentType↔Content dependency, the Draft-or-Archived precondition (unpublish first), busy files and in-flight deploys, and the preconditions for Locale, SpaceRole, ServiceUserRole, Script, Tag and Organization — plus dangling `Refer` stubs, and who may delete a Space or an Organization. Use when deleting or cleaning up ANY Weegloo resource, planning a teardown, or a delete returns 422. 삭제, 지우기, 정리, 초기화, 스페이스 삭제.
+description: Deleting a Weegloo resource fails while something still depends on it — Weegloo never force-deletes and never cascades upward. Covers Space teardown order (only ContentType, Content, Media, WebHosting, Realtime and RealtimeModule block a Space), the ContentType↔Content dependency, the Draft-or-Archived precondition (unpublish first), busy files and in-flight deploys, and the preconditions for Locale, SpaceRole, ServiceUserRole, Script, Tag and Organization — plus dangling `Refer` stubs, and who may delete a Space or an Organization. Use when deleting or cleaning up ANY resource, planning a teardown, or a delete returns 422. 삭제, 지우기, 정리, 초기화, 스페이스 삭제.
 ---
 
 # Weegloo resource deletion (dependency order and preconditions)
@@ -23,7 +23,7 @@ never deletes a dependant for you.** The direction matters:
   never delete those yourself and they never block anything.
 
 So a teardown is always **bottom-up**, and the only question worth answering is: *which children
-actually block this parent?* For a Space the answer is short — four resource types, listed below.
+actually block this parent?* For a Space the answer is short — six resource types, listed below.
 
 ## Two preconditions that apply to Content, ContentType and Media
 
@@ -46,9 +46,9 @@ only reachable **from `Draft`** (`WGL422007`), so it is never a shortcut past an
 **A Script's `ResourceDelete` obeys exactly these rules** — same status check, same busy check, same
 codes, catchable in a `Try` (**`weegloo-script`**).
 
-## Deleting a Space — only four things block it
+## Deleting a Space — only six things block it
 
-`cma_DeleteOneSpace` pre-checks **four** counts, each failing with **`WGL422024`**
+`cma_DeleteOneSpace` pre-checks **six** counts, each failing with **`WGL422024`**
 (*"To delete '{0}', '{1}' must be deleted first"*):
 
 | Must be 0 in the Space | Delete with |
@@ -57,6 +57,8 @@ codes, catchable in a `Try` (**`weegloo-script`**).
 | **Content** | `cma_DeleteOneContent` / `cma_DeleteOneContentOfContentType` |
 | **Media** | `cma_DeleteOneMedia` |
 | **WebHosting** | `cma_DeleteOneWebHosting` |
+| **Realtime** | `cma_DeleteOneRealtime`, after `cma_DeleteOneRealtimeNamespace` for each of its namespaces — no such tools in the session ⇒ the user deletes them |
+| **RealtimeModule** | no MCP tool — the user deletes it, once no namespace runs it |
 
 **Everything else in the Space cascades and must NOT be deleted first.** SpaceRole, SpaceMembership,
 Locale, Tag, Comment, published projections, search UIs/views, ServiceLogin, ServiceUser,
@@ -74,10 +76,13 @@ fail on its own preconditions for no reason.
 3. **ContentType** — only now, once **every** Content of it is gone (see the double-bind below).
 4. **Media** — unpublish, wait for any processing to settle, delete. **Independent of the
    ContentType**: a Media has no ContentType, so it blocks only the Space.
-5. **Space**.
+5. **Realtime** — delete its namespaces, then the Realtime; each **RealtimeModule** once no namespace
+   runs it.
+6. **Space**.
 
-**Content → ContentType (step 2 → 3) is the only forced chain.** WebHosting and Media block nothing
-but the Space, so either may be done at any point before step 5.
+**Content → ContentType (step 2 → 3) and namespaces → Realtime / RealtimeModule (step 5) are the only
+forced chains.** WebHosting and Media block nothing but the Space, so either may be done at any point
+before step 6.
 
 **Read `references/space-reset.md` when the Space must SURVIVE** — 초기화, emptying a demo Space for
 reuse. That is the opposite problem: nothing cascades, so every row listed above as cascading is one
@@ -113,6 +118,8 @@ Content of it must be deleted first. Say so before doing it; prefer an additive 
 | **ContentType** | `Published` / `Changed` | `WGL422009` | unpublish (needs the above first) |
 | **Media** | `Published` / `Changed` · a file locale is `PENDING`/`PROCESSING` | `WGL422009` · `WGL422031` | unpublish · wait |
 | **WebHosting** | `sys.state` is `PENDING` / `PROCESSING` (a deploy in flight) | `WGL422031` | wait |
+| **Realtime** | any of its namespaces exists | `WGL422024` | delete the namespaces |
+| **RealtimeModule** | a namespace runs it | `WGL422148` | delete or repoint that namespace |
 | **Locale** | it is the **only** Locale · it is the **default** · another Locale names it as `fallbackCode` | `WGL422017` · `WGL422018` · `WGL422019` | keep ≥1 · move default · clear that fallback |
 | **SpaceRole** | it is the Space's locked default (Administrator) · any SpaceMembership still carries it | `WGL422025` · `WGL422024` | not deletable · reassign/remove those memberships |
 | **ServiceUserRole** | a `ServiceLogin.sys.defaultRole` points at it · a ServiceUser's `roleOverride` points at it | `WGL422029` | repoint the default role · clear those overrides |
@@ -120,12 +127,14 @@ Content of it must be deleted first. Say so before doing it; prefer an additive 
 | **Tag** | any Content or Media carries it | `WGL422024` | untag them |
 | **SpaceMembership** | its User is system-created (a token's synthetic user) | `WGL422022` | delete the **token** instead |
 | **AppInstallation** | the install is pending or running | `WGL422051` | wait for Completed/Failed |
-| **Space** | ContentType / Content / Media / WebHosting exist | `WGL422024` | see above |
+| **Space** | ContentType / Content / Media / WebHosting / Realtime / RealtimeModule exist | `WGL422024` | see above |
 | **Organization** | not on the free plan · subscription not settled · Spaces exist · a Published/Deleted MarketApp exists | `WGL422078` · `WGL422079` · `WGL422024` | see below |
 
 **No dependency check at all** — these delete straight away (and take their own logs/records with
 them): **Webhook**, **Scheduler**, **ServiceLogin**, **EmailAccount**, **DeliveryAccessToken**,
-**SpaceAccessToken**.
+**SpaceAccessToken**, **RealtimeNamespace** (its channels end at once). The Script row does not look
+at namespaces either: deleting a Script a namespace uses (its access or outbound Script) succeeds, and
+that namespace breaks — a `Token` namespace then refuses every join.
 
 ### Locale: you cannot un-default a Locale
 
@@ -217,3 +226,4 @@ plain language ("3 entries still use this content type") rather than the raw `WG
   actions cannot be reached by a `SpaceAccessToken`.
 - **`weegloo-default-locale`** — default locale and `fallbackCode` chains.
 - **`weegloo-script`** — `ResourceDelete` inside a Script, and `Try` around these 422s.
+- **`weegloo-realtime`** — namespaces before their Realtime or RealtimeModule, and the Scripts a namespace uses.

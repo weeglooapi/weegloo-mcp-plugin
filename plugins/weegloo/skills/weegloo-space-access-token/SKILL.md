@@ -1,6 +1,6 @@
 ---
 name: weegloo-space-access-token
-description: Create a Weegloo SpaceAccessToken (CMA) — a read+write token confined to ONE Space whose power is set entirely by a bound SpaceRole. Use when the user asks for a "Space token", a scoped API key that can write to this Space, an anonymous-write / public-submit token, or a credential narrower than a Personal Access Token but write-capable, unlike a read-only DeliveryAccessToken: 스페이스 토큰, 쓰기 가능한 토큰, 익명 글쓰기, 토큰 발급, 권한 제한. Covers what it authorizes (CMA data + CDA + Upload), what it never reaches (Organization, account plane, ACMA/ACDA, every SETTING_*), binding the role, one exposed key vs two, and rotation.
+description: Create a Weegloo SpaceAccessToken (CMA) — a read+write token confined to ONE Space whose power is set entirely by a bound SpaceRole. Use when the user asks for a "Space token", a scoped API key that can write to this Space, an anonymous-write / public-submit token, or a credential narrower than a Personal Access Token but write-capable, unlike a read-only DeliveryAccessToken: 스페이스 토큰, 쓰기 가능한 토큰, 익명 글쓰기, 토큰 발급, 권한 제한. Covers what it authorizes (CMA data + CDA + Upload + Realtime), what it never reaches (Organization, account plane, ACMA/ACDA, every SETTING_*), binding the role, one exposed key vs two, and rotation.
 ---
 
 # Weegloo Space Access Token (Space-scoped read + write, role-governed)
@@ -20,6 +20,7 @@ A SpaceAccessToken is a **Weegloo User-plane** bearer token (prefix **`SPCAT`**)
 - ✅ **Read + write the Space's data** — Content / ContentType / Media / Comment / Snapshot / publish / archive, and **Script `Execute`** (run against `https://script.weegloo.com`) — **each only to the extent the bound `SpaceRole` grants that permission**.
 - ✅ **CDA** — read published resources in its Space.
 - ✅ **Upload** — upload files (then a CMA Media create attaches them).
+- ✅ **Realtime** — connect to the Space's Realtime when the bound role grants `realtime.Execute`: the anonymous way into a channel, each connection with its own user id (`weegloo-realtime`).
 - ❌ **The entire Space *settings* axis — always 403, regardless of the bound role.** Not one `SETTING_*` action is reachable: no **`SpaceAccessToken`** CRUD (self-mint blocked), no **Space object**, **`SpaceMembership`**, **`SpaceRole`**, **Webhook**, **ServiceLogin / ServiceUser / ServiceUserRole**, **WebHosting / CustomDomain**, **Locale** writes, **Tag** writes, **`EmailAccount`**, **`DeliveryAccessToken` issuance**, app install, or usage monitoring. Script **Create/Read/Edit/Delete** is likewise out of reach (**`Execute`** still works).
 - ❌ **Organization plane** — no Space lifecycle, org membership, market/app, usage.
 - ❌ **Account plane** — no `/me`, no Personal Access Token issuance, no org creation, no MFA/terms/withdrawal.
@@ -39,7 +40,7 @@ Privilege ordering: **`PersonalAccessToken` ⊃ `SpaceAccessToken` ⊃ `Delivery
 | Token | Prefix | Authorizes | Confined to | Where it may run |
 |-------|--------|------------|-------------|------------------|
 | **DeliveryAccessToken** | `DVRAT` | **CDA read-only** | one Space, bound `SpaceRole` | **Browser OK** (least privilege) |
-| **SpaceAccessToken** | `SPCAT` | **CMA data + CDA + Upload** (read **and** write) | one Space, bound `SpaceRole` | **Anywhere** — governed by the bound role (server, or a public client with a narrow role) |
+| **SpaceAccessToken** | `SPCAT` | **CMA data + CDA + Upload + Realtime** (read **and** write) | one Space, bound `SpaceRole` | **Anywhere** — governed by the bound role (server, or a public client with a narrow role) |
 | **PersonalAccessToken** | — | Weegloo-User rights minus web-only account ops | the user's Org(s) + every Space they belong to | **Server-side** (broad; CI / scripts) |
 
 Browser that only **reads, with no write path** → **DeliveryAccessToken** (simpler, no write). **Scoped write** — anywhere, including public / anonymous — → **SpaceAccessToken** with a role scoped to that use; **if that same client also needs to read, read through this SAT (it authorizes CDA) instead of adding a DAT** — see *One exposed key beats two*. Broad **cross-Space / Organization** reach → **PAT** (keep it server-side — it is broad and long-lived).

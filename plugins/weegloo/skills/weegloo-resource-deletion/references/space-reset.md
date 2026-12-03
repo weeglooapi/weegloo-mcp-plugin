@@ -7,7 +7,8 @@ files, the `WGL422…` codes) and does not repeat them.
 
 ## The inversion
 
-`cma_DeleteOneSpace` pre-checks four counts — ContentType, Content, Media, WebHosting — and once it
+`cma_DeleteOneSpace` pre-checks six counts — ContentType, Content, Media, WebHosting, Realtime,
+RealtimeModule — and once it
 is accepted **the platform deletes everything else itself**: roles, memberships, tokens, Locale, Tag,
 Webhook, Scheduler, Script, ServiceLogin, ServiceUser, EmailAccount, comments, logs, search views,
 the icon.
@@ -23,8 +24,9 @@ A reset is many irreversible deletes. Two different things get called 초기화 
 question**, and never widen it on your own:
 
 - **데이터만** — ContentType / Content / Media / WebHosting. Configuration untouched.
-- **전체** — the above **plus** Webhook, Scheduler, Script, ServiceLogin + ServiceUserRole, access
-  tokens, EmailAccount, Tag, app installations, extra Locales, extra SpaceRoles.
+- **전체** — the above **plus** Realtime (namespaces first) and RealtimeModule, Webhook, Scheduler,
+  Script, ServiceLogin + ServiceUserRole, access tokens, EmailAccount, Tag, app installations, extra
+  Locales, extra SpaceRoles.
 
 **Kept either way:** the Space, its human members, the locked **Administrator** role (`WGL422025`),
 and the **default Locale** — a default (`WGL422018`) and a last-remaining (`WGL422017`) Locale are
@@ -32,7 +34,7 @@ both undeletable.
 
 ## What forces an order
 
-Only these six edges. Everything else may run in any sequence.
+Only these eight edges. Everything else may run in any sequence.
 
 | Delete | only after | why |
 |---|---|---|
@@ -42,6 +44,8 @@ Only these six edges. Everything else may run in any sequence.
 | **ServiceLogin** | every **ServiceUser** | a ServiceUser delete requires a ServiceLogin to exist (`WGL401003`) — delete the login first and its users become permanently undeletable |
 | **ServiceUserRole** | **ServiceLogin** and **ServiceUser** | `WGL422029` — a `defaultRole` or a `roleOverride` still points at it |
 | **SpaceRole** | the **DeliveryAccessToken / SpaceAccessToken** bound to it | `WGL422024` naming `SpaceMembership` — each token holds a hidden one |
+| **Realtime** | every **RealtimeNamespace** of it | `WGL422024` |
+| **RealtimeModule** | every **RealtimeNamespace** that runs it (delete or repoint) | `WGL422148` |
 
 **A Media does not block a ContentType** — a Media has no ContentType. It blocks only the Space and a
 Tag, so it may go at any point.
@@ -58,11 +62,12 @@ Tag, so it may go at any point.
 6. **ServiceUser**, then **ServiceLogin**, then **ServiceUserRole**.
 7. **DeliveryAccessToken** / **SpaceAccessToken**, then the non-locked **SpaceRole**s.
 8. **EmailAccount**, **AppInstallation** (refused while installing, `WGL422051`), extra **Locales**.
+9. **RealtimeNamespace**s, then the **Realtime** and each **RealtimeModule**.
 
 ## What a reset cannot reach
 
 CMA has a delete endpoint for every resource above, but **the MCP tool set does not** — check this
-session's tool list. Commonly absent: **Tag**, **ServiceUser**, **AppInstallation**, saved
+session's tool list. Commonly absent: **Tag**, **ServiceUser**, **AppInstallation**, **RealtimeModule**, saved
 **search UIs / views**, **comments**. Those survive the reset: name them and point the user at the
 console rather than reporting the Space as empty. Comments and snapshots need no action of their own
 — they go with the Content, ContentType or Media they hang on.
