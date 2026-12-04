@@ -72,8 +72,9 @@ operators work.
 **The source store — the one `advanced: false` reads — is indexed on the *system* axes only**: the
 `sys.*` facts every resource carries (Space and ContentType, owner, status, tags, references,
 recency) plus the `createdBy` convenience. A `where` / `order` confined to those is served from an
-index and is fine. **What that store has no index for is `fields.*` — your own content fields.** The
-moment a `where` or `order` touches one, the query degrades into a scan: the run gets **very slow and
+index and is fine. **What that store has no index for is `fields.*` — your own content fields.** An
+`order` on one is refused when the Script is saved (`WGL400111`). The moment a `where` touches one,
+the query degrades into a scan: the run gets **very slow and
 then times out**. That failure scales with how much content the Space holds, so it will **not** show
 up while testing against a handful of rows — it arrives in production. A non-advanced `fields.*`
 match is also **exact-equality only**, which under-matches silently (a count simply comes back low)
