@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "version": "--",
+  "version": "19cd96d99dcd",
   "repoContentPrefix": "plugins/weegloo",
   "mcp": {
     "weeglooUrl": "https://ai.weegloo.com/mcp",
