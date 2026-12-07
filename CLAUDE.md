@@ -32,6 +32,7 @@
 | 스킬·룰을 특정 국가에만(또는 특정 국가만 빼고) 설치되게 하거나, 나라마다 다른 내용을 넣는다 | [§2.8](#28-국가-태그-country와-국가별-변형--특정-국가에만-설치) | 태그·변형도 skill·rule 편집이다 — §3.0 확인 먼저 |
 | 테스트·측정을 돌린다 | [§5](#5-가드레일과-측정) | "측정 못 함"을 "이상 없음"으로 바꾸지 말 것 |
 | 배포·릴리스한다 | [§6](#6-배포-파이프라인) | 매니페스트 → 테스트 → 측정 → 커밋 순서, **커밋은 사용자 승인 후** |
+| 브라우저 SDK(`weegloo-service-user`)를 배포한다 | [§6.5](#65-브라우저-sdk-배포--cdn-수동-업로드) | **CDN에 직접 올려야 한다고 사용자에게 알린다** |
 
 **불변 원칙 세 줄** (`docs/restructure/PLAN.md`의 요구사항):
 1. 기존보다 안정적이어야 한다. 에이전트의 실수가 늘면 그 변경은 실패다.
@@ -618,6 +619,24 @@ npx weegloo (installer-cli)             ← 매니페스트만 읽고 디스크�
 - **PR은 항상 `develop`을 타겟으로.** `latest`/`main` 금지. `gh pr create --base develop`.
   (`.claude/rules/git-workflow.md`)
 - 커밋 메시지는 한국어로, **왜**를 적는다 — 무엇을 측정했고 무엇을 측정하지 못했는지 포함.
+
+### 6.5 브라우저 SDK 배포 — CDN 수동 업로드
+
+이 저장소의 코퍼스가 아니라 형제 저장소 `weegloo-service-user`(npm 패키지)의 릴리스다. 그래도 여기 적는 이유는
+스킬 `weegloo-service-login-client`가 에이전트에게 CDN 주소를 그대로 쓰라고 가르치기 때문이다 — npm과 CDN이
+함께 움직이지 않으면 생성된 앱이 없는 파일을 가리킨다.
+
+- **npm 게시만으로는 끝나지 않는다.** 빌드된 `dist/`의 JS 파일을
+  `https://weegloo-media.com/static/libs/service-login/` CDN에 **직접 올려야 한다** — 어느 저장소에도 업로드
+  자동화가 없다. SDK를 배포할 때는 **이 사실을 사용자에게 반드시 말하고**, 올릴 파일 목록과 로컬 `dist/` 경로를
+  함께 알려 준다.
+- 올릴 파일: 해시 고정본 3개(`service-login.<hash>.js` · `service-login.<hash>.esm.js` ·
+  `service-login.<hash>.min.js`) + 최신 별칭 3개(`service-login.js` · `service-login.esm.js` ·
+  `service-login.min.js`) + `manifest.json`. 별칭과 `manifest.json`은 덮어쓰는 파일이라 CDN 캐시를 비워야 반영된다.
+- **기존 해시 파일은 지우지 않는다.** 이미 배포된 앱이 그 주소에 고정되어 있어, 지우면 로그인이 에러 없이 깨진다.
+- **Windows의 `core.autocrlf=true` 체크아웃을 그대로 빌드하지 않는다.** CRLF가 UMD·ESM에 남아 해시가 README와
+  달라진다(min은 공백을 지워 같게 나오므로 눈치채기 어렵다). `git -c core.autocrlf=false archive HEAD`로 꺼낸
+  사본에서 빌드하고 게시한다 — 저장소에서 바로 `npm publish`하면 `prepublishOnly`가 CRLF로 다시 빌드한다.
 
 ---
 
