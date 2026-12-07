@@ -70,9 +70,9 @@ managing the Space itself (CMA / Upload / CDA, plus the `DeliveryAccessToken` th
 `ServiceUser` + `ServiceUserRole` govern end-users of the product the Space ships. See the table at
 the top of this skill for the full split.
 
-## Sign-in flow (OAuth provider — Google, GitHub, Facebook, GitLab, LINE, Kakao, or Naver)
+## Sign-in flow (OAuth provider — Google, GitHub, Facebook, GitLab, LINE, Kakao, Naver, or Apple)
 
-1. The Space enables **ServiceLogin** with one or more providers (Google, GitHub, Facebook, GitLab, LINE, Kakao, Naver) in the console.
+1. The Space enables **ServiceLogin** with one or more providers (Google, GitHub, Facebook, GitLab, LINE, Kakao, Naver, Apple) in the console.
 2. The end user signs up / signs in through the configured provider in the product UI. Sign-up is open — anyone who reaches the screen can become a `ServiceUser` of this Space, subject to the provider's own checks.
 3. Weegloo returns a **Bearer Token** that identifies the member as the corresponding **`ServiceUser`** in that Space.
 4. The product stores the token (typically in browser storage for static sites; the same browser-security guidance — origin checks, prefer `sessionStorage` over `localStorage`, never log tokens — applies as in **`weegloo-user-login`**).
@@ -176,7 +176,7 @@ When wiring ServiceLogin for a product:
 ## Related
 
 - **Wire protocol + official browser SDK (`weegloo-service-user`):** **`weegloo-service-login-client`** skill (provider-agnostic spine).
-- **Per-provider console setup (obtain `clientId`/`clientSecret`):** **`weegloo-service-login-client`** → its `references/{provider}.md` page — `google`, `github`, `facebook`, `gitlab`, `kakao`, `naver`, `line`.
+- **Per-provider console setup (obtain `clientId`/`clientSecret`):** **`weegloo-service-login-client`** → its `references/{provider}.md` page — `google`, `github`, `facebook`, `gitlab`, `kakao`, `naver`, `line`, `apple`.
 - **Base URLs / Accept header / API docs:** **`weegloo-api-endpoints`** rule.
 - **Picking the API combo per service type:** **`weegloo-service-architecture`** skill.
 - **Weegloo User login (admin / platform account — CMA, Upload, CDA):** **`weegloo-user-login`** skill.

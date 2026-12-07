@@ -40,7 +40,8 @@ Left out of the bundle (a secret is packed as `******`); each installer enters t
 
 - every Script `definition.secrets` value — one required input per key
 - Webhook headers marked `secret: true` or named `Authorization`, and `basicAuth`
-- ServiceLogin provider `clientId` / `clientSecret`, `contactEmail`, `callbackUrl`,
+- ServiceLogin provider `clientId` / `clientSecret` (Apple: also `teamId`, `keyId`, `bundleId`),
+  `contactEmail`, `callbackUrl`,
   `allowedCallbackUrls` (pre-filled with the installed site's URL when they point at the bundled site)
 - the EmailAccount choice
 

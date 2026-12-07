@@ -1,6 +1,6 @@
 ---
 name: weegloo-service-login-client
-description: Weegloo ServiceLogin OAuth sign-in — Google, GitHub, Facebook, GitLab, LINE, Kakao, Naver — for a browser or native Android / iOS app: the auth.weegloo.com wire protocol, the npm SDK `weegloo-service-user`, and each provider's console setup in `references/{provider}.md`. Provider inferred, never asked, no default. Covers login redirect, token exchange, refresh, logout; login-entry URL vs provider redirect URI; ACMA current user at GET /v1/me; the native path (allowedCallbackUrls deep link, PKCE, no SDK). Use when wiring sign-in or debugging the callback. 로그인, 소셜 로그인, 회원가입, OAuth 연동, 구글/카카오/네이버/깃허브/라인/페이스북/깃랩 로그인.
+description: Weegloo ServiceLogin OAuth sign-in — Google, GitHub, Facebook, GitLab, LINE, Kakao, Naver, Apple — for a browser or native Android/iOS app: the auth.weegloo.com wire protocol, the npm SDK `weegloo-service-user`, and each provider's console setup in `references/{provider}.md`. Provider inferred, never asked, no default. Covers login, token exchange, refresh, logout; login-entry URL vs provider redirect URI; ACMA current user at GET /v1/me; the native path (allowedCallbackUrls deep link, PKCE, no SDK). Use when wiring sign-in or debugging the callback. 로그인, 소셜 로그인, 회원가입, OAuth 연동, 구글/카카오/네이버/깃허브/라인/페이스북/깃랩/애플 로그인.
 ---
 
 # Weegloo - ServiceLogin client integration (wire protocol + browser SDK)
@@ -103,7 +103,7 @@ calls for you; read them to debug a callback, or to implement the flow where the
 GET https://auth.weegloo.com/v1/spaces/{spaceId}/login/oauth2/{provider}
 ```
 
-- `{provider}` is one of Weegloo's supported providers — currently **`google`**, **`github`**, **`facebook`**, **`gitlab`**, **`line`**, **`kakao`**, **`naver`**. Which one to use is **inferred, never asked** — see *Provider selection* below. (Confirm the current set from the `ServiceLogin` schema / docs if unsure.)
+- `{provider}` is one of Weegloo's supported providers — currently **`google`**, **`github`**, **`facebook`**, **`gitlab`**, **`line`**, **`kakao`**, **`naver`**, **`apple`**. Which one to use is **inferred, never asked** — see *Provider selection* below. (Confirm the current set from the `ServiceLogin` schema / docs if unsure.)
 - This is a **navigation** target, not an XHR/fetch call - assign it to `window.location` so the browser follows the OAuth redirect chain.
 - After provider sign-in, Weegloo redirects the browser to the `callbackUrl` registered on the `ServiceLogin` resource, appending `?exchangeToken=<one-time-code>`. A native app sends `redirect_uri` here instead and comes back to its own deep link - see `references/native-apps.md`.
 
@@ -248,7 +248,7 @@ visitor in as its owner.
 ## Configuration responsibilities (provider console + Weegloo Console)
 
 Weegloo ServiceLogin is **provider-agnostic** — `ServiceLogin` is the system, a provider (Google,
-GitHub, Facebook, GitLab, LINE, Kakao, Naver) is a pluggable choice. The setup below is the **same shape for every provider**;
+GitHub, Facebook, GitLab, LINE, Kakao, Naver, Apple) is a pluggable choice. The setup below is the **same shape for every provider**;
 only the console-specific clicks differ — those live in `references/{provider}.md`, one page per provider.
 
 **The shape (any provider):**
@@ -266,7 +266,9 @@ only the console-specific clicks differ — those live in `references/{provider}
      `{ registrationId, clientId, clientSecret, clientName? }`, where `registrationId` is the provider
      key (`google`, `github`, …) — the same value as `{provider}` elsewhere on this page. The
      `clientId` / `clientSecret` from step 1 go **inside an entry**. **Blocking — do not report sign-in
-     as done without them (pitfall G).**
+     as done without them (pitfall G).** An `apple` entry also takes `teamId`, `keyId` and
+     `bundleId`, and its `clientSecret` is the Sign in with Apple private key (`.p8`), not a secret
+     string — `references/apple.md`.
 
    **You supply these:**
    - `name` → 1–30 chars, the service name the end user sees while signing in. Derive it from the product.
@@ -310,6 +312,7 @@ as another's, or giving one provider's console steps for a different product.
 | LINE     | `line`     | **`references/line.md`** |
 | Facebook | `facebook` | **`references/facebook.md`** |
 | GitLab   | `gitlab`   | **`references/gitlab.md`** |
+| Apple    | `apple`    | **`references/apple.md`** |
 
 **Read the page for the chosen provider — what it carries exists nowhere else.** Each one gives that
 provider's exact redirect URI, the mapping between its vocabulary and Weegloo's (`clientId` is a
@@ -336,7 +339,7 @@ If a server, CLI, or native app needs to exchange tokens, follow the wire protoc
 ## References (read only when the branch applies)
 
 - **`references/{provider}.md`** — the console setup for ONE provider: `google`, `github`, `kakao`,
-  `naver`, `line`, `facebook`, `gitlab` (table above). Read the one you are wiring, and only that
+  `naver`, `line`, `facebook`, `gitlab`, `apple` (table above). Read the one you are wiring, and only that
   one. **This is not optional detail** — the redirect URI to register, the doc page to hand over and
   the provider's own traps are there and nowhere else, so an answer written from this spine alone
   asks the user for `clientId` / `clientSecret` with no idea where to find them.
