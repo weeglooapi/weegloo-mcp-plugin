@@ -41,4 +41,4 @@ rules:
   - section: Forbidden load anti-patterns (fix on sight)
     items:
       - "**Polling loops** — no `setInterval` / retry loop re-fetching a list to notice a change; use a user action, a **Webhook** (event) or a **Scheduler** (clock). **One exception:** awaiting an async job you just created — poll **that one resource by `sys.id`**, projected, with **backoff** and a bounded attempt count (**`weegloo-script`**)."
-      - "**A `fields.*` filter or `order` without `X-Weegloo-Advanced-Search: true`** — an unindexed scan that passes on seed data and times out as the Space fills up."
+      - "**A `fields.*` filter without `X-Weegloo-Advanced-Search: true`** — an unindexed scan that passes on seed data and times out as the Space fills up."
