@@ -19,7 +19,7 @@ and payload on this page is identical for both.
 | Client library | `weegloo-service-user` npm SDK | **none — call these endpoints yourself** |
 | Callback destination | `ServiceLogin.callbackUrl` | one entry of `ServiceLogin.allowedCallbackUrls`, chosen per request with `redirect_uri` |
 | Extra registration | none | **required** - the app's callback must be in `allowedCallbackUrls` first |
-| PKCE | not used | **required** - `code_challenge` on entry, `code_verifier` on exchange |
+| PKCE | done by the SDK — nothing to wire | **required** - `code_challenge` on entry, `code_verifier` on exchange |
 
 **Browser is the common path and is complete on this page** — a web integration needs nothing else
 from this skill.
@@ -45,15 +45,11 @@ Browser apps (static sites, Weegloo WebHosting, SPAs, Next.js, etc.) should use 
     - `service-login.min.js` (UMD, minified)
   - **Pinned (hashed) builds** - recommended for **production**, immune to silent upgrades:
     - `service-login.<hash>.js` / `service-login.<hash>.esm.js` / `service-login.<hash>.min.js`
-    - Example for v1.1.0:
-      - `service-login.4ba25e91.js`
-      - `service-login.51817f08.esm.js`
-      - `service-login.7f47bcb0.min.js`
   - **Version manifest** (current hashes per version): `https://weegloo-media.com/static/libs/service-login/manifest.json`
     - Look up the hash for the version you want to pin, then load the matching `.<hash>.js` URL above.
 - Source: vanilla JavaScript, zero runtime dependencies, ships UMD + ESM + minified
 
-> **Production guidance:** prefer a **pinned hashed** URL so a CDN refresh cannot ship a new SDK build into a deployed product without your release. Use the latest alias only in development / prototypes. The previous `cdn.jsdelivr.net/npm/weegloo-service-user@1/...` URL has been retired - migrate to the URLs above.
+> **Production guidance:** prefer a **pinned hashed** URL so a CDN refresh cannot ship a new SDK build into a deployed product without your release. Use the latest alias only in development / prototypes.
 
 Minimal usage (latest alias - dev / prototype):
 
@@ -120,8 +116,9 @@ Content-Type: application/json
 { "exchangeToken": "<value-from-query-string>" }
 ```
 
-Add `codeVerifier` **only** when the login was started with a `code_challenge` (the native path); a
-browser login omits it.
+Add `codeVerifier` whenever the login was started with a `code_challenge` — the SDK does on every
+login, a native app always does — and **only** then. Either mismatch is refused: a `code_challenge`
+login exchanged without it is `400`, and a `codeVerifier` sent for a login that carried none is `401`.
 
 Successful response:
 
@@ -231,6 +228,23 @@ walkthrough arrives at a console with nothing to do. One visit, one ask (pitfall
 
 `callbackUrl` is the *only* part you may placeholder. `clientId` / `clientSecret` come from the user's own OAuth client at the chosen provider and nobody else can supply them. Without them the `ServiceLogin` cannot be created and sign-in stays **inert**. So when you reach this step: **stop, ask the user for `clientId` / `clientSecret`, and create the `ServiceLogin`** — do **not** finish with only the `ServiceUserRole` created and the credentials written off as "add later." A role created but no `ServiceLogin` is **blocked-pending-input**: end the turn by *asking for the credentials*, not by reporting the login as done. (This is the just-in-time rule of `weegloo-platform-integration` step 4 — ask at this step, not earlier, not as a closing footnote.) **When you ask, don't ask bare, and don't retype the provider's console path** — read the chosen provider's `references/{provider}.md` page (table below) and hand the user **that provider's illustrated doc page** (`https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/{provider}`) **plus the redirect URI with the real `{spaceId}` filled in**, then the few constraints the doc cannot decide for them (which key is the `clientId`, a toggle that must be on, a secret shown only once). A menu path written out from memory goes stale the next time that console is rearranged, and the user hunts for a screen that moved. Do **not** give one provider's page or URI for another.
 
+### H. The SDK refuses a callback it did not start
+
+`login()` records a one-time PKCE verifier in the SDK's `storage` (`sessionStorage` by default — one
+tab), and `handleCallback()` exchanges only a callback that matches it. Two errors come from the page
+setup, not from Weegloo:
+
+- **`PKCE_UNSUPPORTED` from `login()`** — the page is not a secure context. Serve it over `https`, or
+  `http://localhost` / `http://127.0.0.1` while developing; a plain-`http` LAN address will not work.
+- **`STATE_MISMATCH` from `handleCallback()`, with no request sent** — the callback matches no
+  `login()` recorded in that `storage`: another origin, another tab (with the default
+  `sessionStorage`), a different `storage` / `storageKey` option on the two pages, storage blocked,
+  or a link someone else made.
+
+Fix the page setup. **Never get past either error by exchanging the `exchangeToken` yourself** — that
+is exactly the login CSRF this check closes: anyone's `exchangeToken` in a link would sign the
+visitor in as its owner.
+
 ## Configuration responsibilities (provider console + Weegloo Console)
 
 Weegloo ServiceLogin is **provider-agnostic** — `ServiceLogin` is the system, a provider (Google,
@@ -309,6 +323,11 @@ keyed by the same `{provider}` value as the table. The same value is what goes i
 
 If a server, CLI, or native app needs to exchange tokens, follow the wire protocol above directly. Mirror the security posture:
 
+- Bind each sign-in to the client that started it: send `code_challenge` (unpadded BASE64URL of
+  `SHA256(code_verifier)`) with `code_challenge_method=S256` on the login entry, keep the
+  `code_verifier` with the session that started it, and send it as `codeVerifier` on the exchange.
+  Without it an `exchangeToken` is redeemable by whoever holds it — a link carrying one signs the
+  visitor in as its owner.
 - Do not log raw `accessToken` / `refreshToken` / `exchangeToken` in production.
 - Refresh ahead of `expiresAt` with leeway.
 - On logout, send the `refreshToken` so it is revoked server-side.
