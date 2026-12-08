@@ -27,7 +27,7 @@ channel, a **role granting `realtime.Execute`** to the identity that connects, a
   whatever the server must decide (an allowed move, who won, matchmaking) needs a custom handler
   (*Custom handlers*). Work out players per match and the monthly message count first (*Plan caps*,
   *Usage*) — both are tight for games.
-- **Chat** — the built-in `ChatRoom` handler: banned words, a flood limit, recent lines for late joiners.
+- **Chat** — the built-in `ChatRoom` handler: a flood limit, recent lines for late joiners.
 - **Who's here** — presence: join / leave events and the member list, or only a count.
 - **Live cursors, typing indicators, "X is editing", collaborative editing** — `Relay`.
 - **"Tell everyone viewing that this changed"** — the client that made the change sends a ping on a
@@ -157,14 +157,13 @@ joins fail for a moment (`UNAVAILABLE`, reason `namespace changed`) and the SDK 
 |---|---|
 | The client sends | exactly `{ t: "<text>" }` — at most 4,096 UTF-8 bytes, and the whole message within the plan's size (Free 1 KiB: a longer line is `TOO_LARGE` before the handler sees it); any other key is refused |
 | Everyone in the room receives | `{ u: <sender's user id>, t: <text>, at: <epoch ms> }` as a `message` |
-| A refused line | only the sender gets the reply `{ e: "format" \| "length" \| "banned" \| "flood" }`; nothing is broadcast |
+| A refused line | only the sender gets the reply `{ e: "format" \| "length" \| "flood" }`; nothing is broadcast |
 | A joining member receives | the recent lines, oldest first, as `state` (at most `recentMessages`, ≤ 64 KiB) |
 
 `config` keys — any other key is refused with `WGL400113`:
 
 | Key | Default | Range |
 |---|---|---|
-| `bannedWords` | none | ≤ 2,000 words, each 1–64 chars, ≤ 8,000 chars in all; matched case-insensitively |
 | `floodLimit` / `floodWindowMs` | 5 / 1,000 | lines per user per window: 1–1,000 / 1–3,600,000 ms |
 | `recentMessages` | 50 | 0–1,000 lines kept for late joiners |
 
@@ -228,7 +227,7 @@ await realtime.connect();
 
 try {
   const result = await room.send({ t: text });       // the line shows when it comes back as a 'message'
-  if (result.reply?.e) showRefused(result.reply.e);  // 'format' | 'length' | 'banned' | 'flood'
+  if (result.reply?.e) showRefused(result.reply.e);  // 'format' | 'length' | 'flood'
 } catch (error) {
   showError(error.code);                             // 'BUSY' | 'RATE_LIMITED' | 'DISCONNECTED' | …
 }
