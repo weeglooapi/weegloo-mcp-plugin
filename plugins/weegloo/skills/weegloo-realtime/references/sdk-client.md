@@ -6,21 +6,27 @@ mode, channels the server assigns, Node.js 20, or a close code. It assumes the s
 
 ## The `<script>` build
 
-Pin an exact version together with its `integrity`, so the browser refuses a file that is not the one
-you tested. For 0.1.2:
+Weegloo serves it from `https://weegloo-media.com/static/libs/realtime/`. It defines the global
+`WeeglooRealtime` — the client class, with `WeeglooRealtime.RealtimeError` and
+`WeeglooRealtime.RealtimeChannel` on it.
+
+**A deployed site pins the hashed file together with its `integrity`**, so a CDN update cannot ship a
+new build into it and the browser refuses a file that is not the one you tested. For 0.1.2:
 
 ```html
 <script
-  src="https://cdn.jsdelivr.net/npm/weegloo-realtime@0.1.2/dist/weegloo-realtime.min.js"
-  integrity="sha384-mUucvp1ORg6rQw+S1Pvl7gu64MmVN3KCbI3vJoTDVKfjhDn7THDntgeWpo8bYCin"
+  src="https://weegloo-media.com/static/libs/realtime/weegloo-realtime.f120a6c7.min.js"
+  integrity="sha384-w5/w7xAgOrjP+h/EwppyaK2og9WBU+ZI4n52npCBK95eytdsF/ud0Ix9RzFkMnG8"
   crossorigin="anonymous"></script>
 ```
 
-It defines the global `WeeglooRealtime` — the client class, with `WeeglooRealtime.RealtimeError` and
-`WeeglooRealtime.RealtimeChannel` on it. Another version has its own value: read
-`files["weegloo-realtime.min.js"].integrity` from
-`https://cdn.jsdelivr.net/npm/weegloo-realtime@<version>/dist/manifest.json`. Never drop the
-attribute to make a mismatch go away.
+A newer version has its own file and value: `manifest.json` in the same folder names the current
+version's `files["weegloo-realtime.min.js"].pinned` and `.integrity`. Take the `integrity` from that
+manifest only — the npm package's build of the same version is a different file with a different
+value. Never drop the attribute to make a mismatch go away.
+
+`weegloo-realtime.min.js` (no hash) is always the newest build — for a prototype. Load it **without**
+`integrity`: the file changes with each release, and the browser would then refuse it.
 
 ## A one-file chat page
 
@@ -44,8 +50,8 @@ the sign-in callback does not work from `file://`). The namespace `chat` runs th
 
 <script src="https://weegloo-media.com/static/libs/service-login/service-login.min.js"></script>
 <script
-  src="https://cdn.jsdelivr.net/npm/weegloo-realtime@0.1.2/dist/weegloo-realtime.min.js"
-  integrity="sha384-mUucvp1ORg6rQw+S1Pvl7gu64MmVN3KCbI3vJoTDVKfjhDn7THDntgeWpo8bYCin"
+  src="https://weegloo-media.com/static/libs/realtime/weegloo-realtime.f120a6c7.min.js"
+  integrity="sha384-w5/w7xAgOrjP+h/EwppyaK2og9WBU+ZI4n52npCBK95eytdsF/ud0Ix9RzFkMnG8"
   crossorigin="anonymous"></script>
 <script>
   const SPACE_ID = 'YOUR_SPACE_ID';

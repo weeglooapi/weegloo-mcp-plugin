@@ -185,15 +185,14 @@ that counts, a price, a permission): that belongs in a custom handler.
 
 ### Custom handlers
 
-Besides the two built-ins, a namespace can run a handler you build — Rust on the `realtimeengine-sdk`
-crate, compiled to WebAssembly and registered as a **RealtimeModule** (`"type": "Module"`). It sees
-every join and message with the sender's verified user id, so rules the server must enforce go here:
-checking moves, one authoritative state per tick, results that count, matchmaking, kicking, events
-out to a Script.
+Besides the two built-ins, a namespace can run a handler you build — Rust on the
+`weegloo-realtime-handler` crate (crates.io), compiled to WebAssembly and registered as a
+**RealtimeModule** (`"type": "Module"`). It sees every join and message with the sender's verified
+user id, so rules the server must enforce go here: checking moves, one authoritative state per tick,
+results that count, matchmaking, kicking, events out to a Script.
 
 **Read `references/custom-module.md` before writing or registering one** (the crate, a worked example,
-what the engine refuses; upload → create — no MCP tool → `Ready` → attach). **`realtimeengine-sdk` is
-not public yet: if `cargo` cannot fetch it, tell the user a custom handler cannot be built yet and stop.**
+what the engine refuses; upload → create — no MCP tool → `Ready` → attach).
 
 ## Client — `weegloo-realtime`
 
@@ -201,8 +200,11 @@ not public yet: if `cargo` cannot fetch it, tell the user a custom handler canno
 npm install weegloo-realtime    # ESM + CommonJS, types included; Node.js 22+ as is
 ```
 
-A static site (Weegloo WebHosting) loads the `<script>` build instead — the pinned tag with its
-`integrity`, and a complete one-file chat page, are in **`references/sdk-client.md`**.
+A static site (Weegloo WebHosting) loads the `<script>` build instead —
+`https://weegloo-media.com/static/libs/realtime/weegloo-realtime.min.js`, which defines the global
+`WeeglooRealtime` and is always the newest build. A deployed site pins the hashed file and the
+`integrity` that the same folder's `manifest.json` names; that tag, and a complete one-file chat page,
+are in **`references/sdk-client.md`**.
 
 ```js
 import { WeeglooRealtime } from 'weegloo-realtime';

@@ -5,12 +5,13 @@ each move, one authoritative game state per tick, a result that counts, sending 
 kicking, moving players between channels, or events out to a Script. It assumes the spine
 (`SKILL.md`) — namespaces, the client SDK, plan caps and message counting are there, not here.
 
-## First — can it be built?
+## First — the SDK
 
-A handler is a Rust crate using **`realtimeengine-sdk`**, built for `wasm32-unknown-unknown`.
-**`realtimeengine-sdk` is not public yet: if `cargo` cannot fetch it, tell the user a custom handler
-cannot be built yet and stop.** Do not hand-write the engine's binary interface instead (it is not a
-public contract), and do not fake the server's rules with `Relay`.
+A handler is a Rust crate built on **`weegloo-realtime-handler`**, compiled for
+`wasm32-unknown-unknown`. It is on crates.io (`https://crates.io/crates/weegloo-realtime-handler`);
+its full API — including the calls this page leaves out — is on
+`https://docs.rs/weegloo-realtime-handler`. Build on it: the engine's binary interface underneath is
+not a public contract, so never hand-write it, and do not fake the server's rules with `Relay`.
 
 ## What a handler sees and does
 
@@ -56,7 +57,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-realtimeengine-sdk = "0.1"
+weegloo-realtime-handler = "0.1"
 rmpv = "1"
 
 [profile.release]
@@ -93,7 +94,7 @@ the whole tick.
 // src/lib.rs
 use std::collections::BTreeMap;
 
-use realtimeengine_sdk::{Dispatcher, Handler, JoinDecision, LeaveReason, Message, Presence, State};
+use weegloo_realtime_handler::{Dispatcher, Handler, JoinDecision, LeaveReason, Message, Presence, State};
 use rmpv::Value;
 
 pub struct Arena {
@@ -210,7 +211,7 @@ impl State for Arena {
     }
 }
 
-realtimeengine_sdk::export_handler!(Arena);
+weegloo_realtime_handler::export_handler!(Arena);
 ```
 
 The client sends input as it happens, throttled, and draws whatever arrives:
