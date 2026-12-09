@@ -31,12 +31,9 @@ The leading `+ ` is **not part of any value**.
   never through your app.
 - The `/code/` segment is required — it is the **Apple → Weegloo** callback, **not** the browser entry
   URL (`…/login/oauth2/apple`) (spine pitfall **A**).
-- **Nothing is saved until the last Save.** Closing the configuration window with **Done** saves
-  nothing; the user must then click **Continue** and **Save** on the Services ID page (on an existing
-  App ID, likewise the page's own **Save**). Unsaved, sign-in fails **on Apple's page, before any
-  login form**: `invalid_client` when the Services ID has no Sign in with Apple configuration,
-  `invalid_request` / *Invalid web redirect url* when the Return URL for this Space is missing. Either
-  error means the Apple side is unsaved, not that the Weegloo values are wrong.
+- If sign-in fails on Apple's page before any login form, with `invalid_client` or
+  `invalid_request` / *Invalid web redirect url*, the Apple configuration was not saved (on an
+  existing App ID, the page's own **Save** is easy to miss). It is not a wrong Weegloo value.
 
 ## Walk the user through it — five blocking inputs
 
@@ -54,10 +51,8 @@ console. What the page cannot know is *your* values and *this* integration's con
 
 - **The setup needs the Account Holder or Admin role** and a **primary App ID with Sign in with Apple
   enabled** — the Services ID and the private key are both tied to that App ID.
-- **The Services ID's Description is what members see** on Apple's sign-in screen ("Use your Apple
-  Account to sign in to *Description*"), so suggest the product's name. Apple accepts **unaccented
-  English letters only**: Korean, Japanese and accented letters (é, ü) are refused as *Invalid
-  description.*, so a non-English product needs its English name there.
+- **The Services ID's Description is what members see** on Apple's sign-in screen; suggest the
+  product's **English** name, since Apple refuses non-English letters there.
 - **Send back five values**, each into the `providers` entry:
 
   | From Apple | Field |
