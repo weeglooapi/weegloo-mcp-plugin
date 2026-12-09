@@ -1,6 +1,6 @@
 # Custom handlers — your own WebAssembly `RealtimeModule`
 
-Read this **only when** a namespace needs what `ChatRoom` and `Relay` cannot give: the server checking
+Read this **only when** a namespace needs what `ChatRoom`, `Relay` and `OpenWorld` cannot give: the server checking
 each move, one authoritative game state per tick, a result that counts, sending to some members only,
 kicking, moving players between channels, or events out to a Script. It assumes the spine
 (`SKILL.md`) — namespaces, the client SDK, plan caps and message counting are there, not here.

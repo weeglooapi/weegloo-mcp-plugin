@@ -190,7 +190,7 @@ keep a `Visible` list current.
   message carries its id as `context.messageId` in the `message` event, so the sender can tell its own.
 - **Tick mode:** a send is `accepted` at once and its effect arrives later as `message` events.
   `{ waitForResult: true }` makes `send()` wait for that publication (`resultTimeout`, 2 s) — only with
-  handlers that tie a result to the message (`ChatRoom` and `Relay` do); with a handler that answers
+  handlers that tie a result to the message (`ChatRoom` and `Relay` do, `OpenWorld` does not); with a handler that answers
   with one state per tick it sends every message twice.
 - Rejections are `RealtimeError`s: `REJECTED` (the handler refused — `error.reason`), `BUSY`,
   `RATE_LIMITED` (over 50 sends a second on one connection, or over the Organization's sends a

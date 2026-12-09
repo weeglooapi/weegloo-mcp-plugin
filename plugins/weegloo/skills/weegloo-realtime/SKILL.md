@@ -1,6 +1,6 @@
 ---
 name: weegloo-realtime
-description: Weegloo Realtime — WebSocket messaging between clients: multiplayer / online games, chat, who's online (presence), live cursors, collaborative editing. Covers Realtime → RealtimeNamespace → `prefix:name` channels, the built-in Relay and ChatRoom handlers or your own WASM handler, the `weegloo-realtime` JS SDK, Public / Personal / Token access, plan caps. Only a ServiceLogin member token or a SpaceAccessToken whose role grants `realtime.Execute` connects — never a PAT or DeliveryAccessToken — and no Script, Webhook or REST call publishes to a channel. 실시간, 웹소켓, 멀티플레이 게임, 온라인 게임, 게임 서버, 채팅, 접속자 표시, 실시간 협업.
+description: Weegloo Realtime — WebSocket messaging between clients: multiplayer / online games, chat, who's online (presence), live cursors, collaborative editing. Covers Realtime → RealtimeNamespace → `prefix:name` channels, the built-in Relay / ChatRoom / OpenWorld handlers or your own WASM handler, the `weegloo-realtime` JS SDK, Public / Personal / Token access, plan caps. Only a ServiceLogin member token or a SpaceAccessToken whose role grants `realtime.Execute` connects — never a PAT or DeliveryAccessToken — and no Script, Webhook or REST call publishes to a channel. 실시간, 웹소켓, 멀티플레이 게임, 온라인 게임, 게임 서버, 채팅, 접속자 표시, 실시간 협업.
 ---
 
 # Weegloo — Realtime (WebSocket channels)
@@ -27,6 +27,9 @@ channel, a **role granting `realtime.Execute`** to the identity that connects, a
   whatever the server must decide (an allowed move, who won, matchmaking) needs a custom handler
   (*Custom handlers*). Work out players per match and the monthly message count first (*Plan caps*,
   *Usage*) — both are tight for games.
+- **Characters walking around a shared world** — a plaza, a map, an MMO-style field: the built-in
+  `OpenWorld` handler. The server moves each character no faster than `maxSpeed`, and a world too big
+  for one channel is split into cell channels it hands characters across.
 - **Chat** — the built-in `ChatRoom` handler: a flood limit, recent lines for late joiners.
 - **Who's here** — presence: join / leave events and the member list, or only a count.
 - **Live cursors, typing indicators, "X is editing", collaborative editing** — `Relay`.
@@ -115,11 +118,11 @@ resends `name` and `activated`.
 | Field | Rules |
 |---|---|
 | `prefix` | `^[a-z][a-z0-9_-]{1,31}$`, unique in the Realtime (`WGL409003`), **immutable**. Omitted ⇒ a random 8-character one, so always set it |
-| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (Hz) — it runs at a fixed rate, for a custom handler that computes one game state per tick. The built-ins handle each message the same way in both; `Tick` only holds it until the next tick, so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
-| `maxPresences` | the most **connections** one channel holds — each tab or device is one, so a person in two tabs takes two places; a full channel refuses the next join (`unsubscribed` `403`, reason `full`). `Visible` presence caps it at 1,000 (`WGL400114`) |
+| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (Hz) — it runs at a fixed rate, for a handler that computes one game state per tick. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` handle each message the same way in both — `Tick` only holds it until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
+| `maxPresences` | the most **connections** one channel holds — each tab or device is one, so a person in two tabs takes two places; a full channel refuses the next join (`unsubscribed` `403`, reason `full`). `Visible` presence caps it at 1,000 (`WGL400114`), and so does `OpenWorld` (`WGL400118`) |
 | `presence` | `Visible` — join / leave events and the member list · `Hidden` — counts only · `Off` — neither |
 | `recovery` | `enabled` + `historySize` (publications kept per channel): a reconnect re-delivers what it missed; without it the client gets a fresh `state` instead |
-| `handler` | `{ "type": "Builtin", "builtin": "ChatRoom" \| "Relay", "config"? }` or `{ "type": "Module", "module", "moduleVersion", "config"? }`; config ≤ 16 KiB — next section |
+| `handler` | `{ "type": "Builtin", "builtin": "ChatRoom" \| "Relay" \| "OpenWorld", "config"? }` or `{ "type": "Module", "module", "moduleVersion", "config"? }`; config ≤ 16 KiB — next section |
 | `access` | `{ "policy": "Public" }` (the default) · `{ "policy": "Personal" }` · `{ "policy": "Token", "script": <Script Refer>, "runAs"? }` — see *Who may join a channel* |
 | `maxMessagesPerSecond` | optional, 1–10,000 (default 10,000): what one channel takes from all its clients together; past it a send is answered busy and the SDK retries |
 | `outbound` | `{ "script": <Refer> }` — receives a custom handler's `outbound` events; leave it out with a built-in, which sends none |
@@ -182,9 +185,39 @@ Use it for game moves and player state, cursors, typing indicators, collaborativ
 "changed — re-read id X" pings — **never for anything a client must not be able to fake** (a score
 that counts, a price, a permission): that belongs in a custom handler.
 
+### `OpenWorld`
+
+Characters moving around one shared world. Each client sends its own character's position; every
+tick the server takes each user's latest one, **shortens the step along the ground to what `maxSpeed`
+allows** (the height is taken as sent), and broadcasts the characters that moved. That is the only
+rule it enforces — actions, hits, scores and inventories stay client claims: a custom handler.
+
+- **One room, or a grid of cells.** A channel named `<prefix>:<world>.<x>_<z>` (`world:main.3_-7`) is
+  one cell of a grid of `cellSize` squares on x and z. A character crossing its border is handed to the
+  next cell's channel by the server (the client gets that channel through `serverSubscribed`), and one
+  near a border also shows in the neighboring cell. Any other name (`world:arena`) is one room with no
+  borders — enough while everyone fits one channel's `maxPresences`.
+- **Namespace:** `"mode": "Tick"` with a `tickRate` (anything else `WGL400117`), `maxPresences` at most
+  1,000 (`WGL400118`) and within the plan caps.
+- **A cell world takes one busy channel per occupied cell.** Free's 3 for the whole Organization end it
+  at the third occupied cell, and a character cannot cross into a cell that refuses it (full, or past
+  the plan) — it stays at the border. On Free, keep the world one room.
+
+`config` keys — any other key or a value out of range is refused with `WGL400116`:
+
+| Key | Default | Range |
+|---|---|---|
+| `cellSize` | 64 | above 0, up to 1,000,000 — a cell's side, in the game's units |
+| `maxSpeed` | 10 | above 0, up to 1,000,000 units a second along the ground — the game's real top speed |
+| `ghostDistance` | 8 | 0 to `cellSize` / 2 — how near a border a character shows in the next cell; 0 shows none |
+
+**Read `references/open-world.md` before writing the client:** the move and publication formats, the
+cell of a position, where a character first appears, and the hand-off and ghost rules that keep each
+character drawn once.
+
 ### Custom handlers
 
-Besides the two built-ins, a namespace can run a handler you build — Rust on the
+Besides the built-ins, a namespace can run a handler you build — Rust on the
 `weegloo-realtime-handler` crate (crates.io), compiled to WebAssembly and registered as a
 **RealtimeModule** (`"type": "Module"`). It sees every join and message with the sender's verified
 user id, so rules the server must enforce go here: checking moves, one authoritative state per tick,
@@ -283,8 +316,8 @@ and how to take a member out of a room at once (`channel-kicks`).
   connections closed — until the next month or an upgrade (a paid plan can also add a Traffic Pack).
 - **A game multiplies it.** On `Relay`, N players each sending r updates a second use r × N × (N + 1)
   a second: one 3-player match at 10 a second is already at Free's 30 sends a second and uses its
-  month in about 2.3 hours; a 10-player match uses Pro's 10,000,000 in about 2.5 hours. A custom `Tick` handler that answers each tick with
-  one broadcast uses r × N + tickRate × N — 200 a second instead of 1,100 for that 10-player match.
+  month in about 2.3 hours; a 10-player match uses Pro's 10,000,000 in about 2.5 hours. A `Tick` handler that answers each tick with
+  one broadcast (`OpenWorld`, or a custom one) uses r × N + tickRate × N — 200 a second instead of 1,100 for that 10-player match.
   Show the user this arithmetic before picking a send rate; send changes only, at the lowest rate
   that still looks smooth, each message under 1 KiB.
 - Plans also cap Realtimes and namespaces per Organization (`WGL429001`); the live caps are under
