@@ -4,7 +4,7 @@ Read this **only when** the chosen provider is Apple (`apple`). It assumes the s
 the wire protocol, the SDK, `callbackUrl`, `exchangeToken` and the ACMA/ACDA token boundary are there,
 not here.
 
-## Apple's Website URLs (deploy-independent — hand them over with the credentials ask)
+## Apple's URLs (deploy-independent — hand them over with the credentials ask)
 
 In the Services ID's **Sign in with Apple** web configuration (**Register Website URLs**), the first
 line goes into **Domains and Subdomains** and the second into **Return URLs**, with the real
@@ -15,7 +15,15 @@ line goes into **Domains and Subdomains** and the second into **Return URLs**, w
 + https://auth.weegloo.com/v1/spaces/{spaceId}/login/oauth2/code/apple
 ```
 
-The leading `+ ` is **not part of either value**.
+The primary App ID's Sign in with Apple configuration takes one more, its **Server-to-Server
+Notification Endpoint** (what it does: **Account deletion** below). The App ID is created first,
+so hand this over in the same ask, not afterwards:
+
+```diff
++ https://cma.weegloo.com/v1/spaces/{spaceId}/service-login/apple/notification/service-users/unregister
+```
+
+The leading `+ ` is **not part of any value**.
 
 - Apple requires at least one domain besides the Return URL, and no verification file. **Enter the
   domain as a bare host and the Return URL with `https://`**, as the form says. The domain is
@@ -70,13 +78,9 @@ console. What the page cannot know is *your* values and *this* integration's con
 ## Account deletion — Apple's server-to-server notification endpoint
 
 When a member deletes their Apple Account or stops using Sign in with Apple for the app, Apple can
-notify Weegloo, which then removes that `ServiceUser`. Hand the user this URL to register as the
-**server-to-server notification endpoint** on the **primary App ID's** Sign in with Apple
-configuration (one URL per App ID group), with the real `{spaceId}`:
-
-```diff
-+ https://cma.weegloo.com/v1/spaces/{spaceId}/service-login/apple/notification/service-users/unregister
-```
+notify Weegloo, which then removes that `ServiceUser`. That is the notification endpoint handed over
+above, registered on the **primary App ID's** Sign in with Apple configuration (one URL per App ID
+group).
 
 - That URL keeps the member's content. **`…/unregister/with-entities`** deletes it with them — choose
   it when the member's rows are private personal data, and say which one you registered.
