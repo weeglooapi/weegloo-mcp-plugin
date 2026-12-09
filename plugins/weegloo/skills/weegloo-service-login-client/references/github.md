@@ -28,7 +28,7 @@ produce them. So when you reach this step, **stop and ask** — and **don't ask 
 illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/github
++ https://docs.weegloo.com/manual/service-users/service-login/github
 ```
 
 **Send the link and the facts below — do not retype GitHub's menu path.** The page has the clicks in

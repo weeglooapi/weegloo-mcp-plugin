@@ -31,7 +31,7 @@ produce them. So when you reach this step, **stop and ask** — and **don't ask 
 the illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/gitlab
++ https://docs.weegloo.com/manual/service-users/service-login/gitlab
 ```
 
 **Send the link and the facts below — do not retype GitLab's menu path.** The page has the clicks in

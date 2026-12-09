@@ -31,7 +31,7 @@ user can produce them. So when you reach this step, **stop and ask** — and **d
 user the illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/naver
++ https://docs.weegloo.com/manual/service-users/service-login/naver
 ```
 
 **Send the link and the facts below — do not retype Naver's menu path.** The page has the clicks in

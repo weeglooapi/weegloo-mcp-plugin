@@ -6,8 +6,9 @@ not here.
 
 ## Apple's Website URLs (deploy-independent — hand them over with the credentials ask)
 
-In the Services ID's **Sign in with Apple** web configuration, add both entries below to **Website
-URLs**, with the real `{spaceId}` substituted:
+In the Services ID's **Sign in with Apple** web configuration (**Register Website URLs**), the first
+line goes into **Domains and Subdomains** and the second into **Return URLs**, with the real
+`{spaceId}` substituted:
 
 ```diff
 + auth.weegloo.com
@@ -22,6 +23,12 @@ The leading `+ ` is **not part of either value**.
   never through your app.
 - The `/code/` segment is required — it is the **Apple → Weegloo** callback, **not** the browser entry
   URL (`…/login/oauth2/apple`) (spine pitfall **A**).
+- **Nothing is saved until the last Save.** Closing the configuration window with **Done** saves
+  nothing; the user must then click **Continue** and **Save** on the Services ID page (on an existing
+  App ID, likewise the page's own **Save**). Unsaved, sign-in fails **on Apple's page, before any
+  login form**: `invalid_client` when the Services ID has no Sign in with Apple configuration,
+  `invalid_request` / *Invalid web redirect url* when the Return URL for this Space is missing. Either
+  error means the Apple side is unsaved, not that the Weegloo values are wrong.
 
 ## Walk the user through it — five blocking inputs
 
@@ -30,7 +37,7 @@ them. So when you reach this step, **stop and ask** — and **don't ask bare**. 
 illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/apple
++ https://docs.weegloo.com/manual/service-users/service-login/apple
 ```
 
 **Send the link and the facts below — do not retype Apple's menu path.** The page has the clicks in
@@ -39,6 +46,10 @@ console. What the page cannot know is *your* values and *this* integration's con
 
 - **The setup needs the Account Holder or Admin role** and a **primary App ID with Sign in with Apple
   enabled** — the Services ID and the private key are both tied to that App ID.
+- **The Services ID's Description is what members see** on Apple's sign-in screen ("Use your Apple
+  Account to sign in to *Description*"), so suggest the product's name. Apple accepts **unaccented
+  English letters only**: Korean, Japanese and accented letters (é, ü) are refused as *Invalid
+  description.*, so a non-English product needs its English name there.
 - **Send back five values**, each into the `providers` entry:
 
   | From Apple | Field |
@@ -51,8 +62,10 @@ console. What the page cannot know is *your* values and *this* integration's con
 
 - **`clientSecret` is the private key itself** — not a client-secret JWT generated from it. Weegloo
   signs that JWT on each sign-in; a wrong value saves fine and then fails at sign-in.
-- **Apple lets the `.p8` be downloaded only once** — say so *before* they create the key, or it is
-  revoke-create-and-update-`ServiceLogin`.
+- **Apple lets the `.p8` be downloaded only once**, so say so *before* they create the key. Clicking
+  **Done** without downloading still leaves that one download on the key's page; once it is used and
+  the file lost, it is revoke, create a new key, and update the `ServiceLogin` with the new Key ID
+  and file.
 
 ## Account deletion — Apple's server-to-server notification endpoint
 
@@ -69,6 +82,9 @@ configuration (one URL per App ID group), with the real `{spaceId}`:
   it when the member's rows are private personal data, and say which one you registered.
 - The notification is matched to the `bundleId` above — a different App ID's Bundle ID makes Weegloo
   refuse every notification.
+- **Developers based in the Republic of Korea must register this endpoint** when they register or
+  modify a Services ID, from 2026-01-01 ([Apple's notice](https://developer.apple.com/news/?id=j9zukcr6)).
+  For them it is not optional.
 - This does not replace the in-app deletion path the app stores require (`weegloo-service-login`).
 
 Then create the `ServiceLogin`: the `providers` entry's **`registrationId`** is `apple`, with the five

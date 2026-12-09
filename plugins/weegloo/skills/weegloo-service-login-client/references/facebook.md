@@ -27,7 +27,7 @@ produce them. So when you reach this step, **stop and ask** — and **don't ask 
 the illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/facebook
++ https://docs.weegloo.com/manual/service-users/service-login/facebook
 ```
 
 **Send the link and the facts below — do not retype Meta's wizard.** The page has the clicks in
