@@ -4,17 +4,26 @@ Read this **only when** the chosen provider is Apple (`apple`). It assumes the s
 the wire protocol, the SDK, `callbackUrl`, `exchangeToken` and the ACMA/ACDA token boundary are there,
 not here.
 
-## Apple's Website URLs (deploy-independent — hand them over with the credentials ask)
+## Apple's URLs (deploy-independent — hand them over with the credentials ask)
 
-In the Services ID's **Sign in with Apple** web configuration, add both entries below to **Website
-URLs**, with the real `{spaceId}` substituted:
+In the Services ID's **Sign in with Apple** web configuration (**Register Website URLs**), the first
+line goes into **Domains and Subdomains** and the second into **Return URLs**, with the real
+`{spaceId}` substituted:
 
 ```diff
 + auth.weegloo.com
 + https://auth.weegloo.com/v1/spaces/{spaceId}/login/oauth2/code/apple
 ```
 
-The leading `+ ` is **not part of either value**.
+The primary App ID's Sign in with Apple configuration takes one more, its **Server-to-Server
+Notification Endpoint** (what it does: **Account deletion** below). The App ID is created first,
+so hand this over in the same ask, not afterwards:
+
+```diff
++ https://cma.weegloo.com/v1/spaces/{spaceId}/service-login/apple/notification/service-users/unregister
+```
+
+The leading `+ ` is **not part of any value**.
 
 - Apple requires at least one domain besides the Return URL, and no verification file. **Enter the
   domain as a bare host and the Return URL with `https://`**, as the form says. The domain is
@@ -22,6 +31,9 @@ The leading `+ ` is **not part of either value**.
   never through your app.
 - The `/code/` segment is required — it is the **Apple → Weegloo** callback, **not** the browser entry
   URL (`…/login/oauth2/apple`) (spine pitfall **A**).
+- If sign-in fails on Apple's page before any login form, with `invalid_client` or
+  `invalid_request` / *Invalid web redirect url*, the Apple configuration was not saved (on an
+  existing App ID, the page's own **Save** is easy to miss). It is not a wrong Weegloo value.
 
 ## Walk the user through it — five blocking inputs
 
@@ -30,7 +42,7 @@ them. So when you reach this step, **stop and ask** — and **don't ask bare**. 
 illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/apple
++ https://docs.weegloo.com/manual/service-users/service-login/apple
 ```
 
 **Send the link and the facts below — do not retype Apple's menu path.** The page has the clicks in
@@ -39,6 +51,8 @@ console. What the page cannot know is *your* values and *this* integration's con
 
 - **The setup needs the Account Holder or Admin role** and a **primary App ID with Sign in with Apple
   enabled** — the Services ID and the private key are both tied to that App ID.
+- **The Services ID's Description is what members see** on Apple's sign-in screen; suggest the
+  product's **English** name, since Apple refuses non-English letters there.
 - **Send back five values**, each into the `providers` entry:
 
   | From Apple | Field |
@@ -51,24 +65,25 @@ console. What the page cannot know is *your* values and *this* integration's con
 
 - **`clientSecret` is the private key itself** — not a client-secret JWT generated from it. Weegloo
   signs that JWT on each sign-in; a wrong value saves fine and then fails at sign-in.
-- **Apple lets the `.p8` be downloaded only once** — say so *before* they create the key, or it is
-  revoke-create-and-update-`ServiceLogin`.
+- **Apple lets the `.p8` be downloaded only once**, so say so *before* they create the key. Clicking
+  **Done** without downloading still leaves that one download on the key's page; once it is used and
+  the file lost, it is revoke, create a new key, and update the `ServiceLogin` with the new Key ID
+  and file.
 
 ## Account deletion — Apple's server-to-server notification endpoint
 
 When a member deletes their Apple Account or stops using Sign in with Apple for the app, Apple can
-notify Weegloo, which then removes that `ServiceUser`. Hand the user this URL to register as the
-**server-to-server notification endpoint** on the **primary App ID's** Sign in with Apple
-configuration (one URL per App ID group), with the real `{spaceId}`:
-
-```diff
-+ https://cma.weegloo.com/v1/spaces/{spaceId}/service-login/apple/notification/service-users/unregister
-```
+notify Weegloo, which then removes that `ServiceUser`. That is the notification endpoint handed over
+above, registered on the **primary App ID's** Sign in with Apple configuration (one URL per App ID
+group).
 
 - That URL keeps the member's content. **`…/unregister/with-entities`** deletes it with them — choose
   it when the member's rows are private personal data, and say which one you registered.
 - The notification is matched to the `bundleId` above — a different App ID's Bundle ID makes Weegloo
   refuse every notification.
+- **Developers based in the Republic of Korea must register this endpoint** when they register or
+  modify a Services ID, from 2026-01-01 ([Apple's notice](https://developer.apple.com/news/?id=j9zukcr6)).
+  For them it is not optional.
 - This does not replace the in-app deletion path the app stores require (`weegloo-service-login`).
 
 Then create the `ServiceLogin`: the `providers` entry's **`registrationId`** is `apple`, with the five

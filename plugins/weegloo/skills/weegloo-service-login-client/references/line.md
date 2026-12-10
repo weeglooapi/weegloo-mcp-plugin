@@ -46,7 +46,7 @@ produce them. So when you reach this step, **stop and ask** — and **don't ask 
 illustrated walkthrough, which carries a screenshot of every step:
 
 ```diff
-+ https://docs.weegloo.com/getting-started/core-concepts/service-users/service-login/line
++ https://docs.weegloo.com/manual/service-users/service-login/line
 ```
 
 **Ask for the credentials and the email permission in the same message.** Both are done in the same
