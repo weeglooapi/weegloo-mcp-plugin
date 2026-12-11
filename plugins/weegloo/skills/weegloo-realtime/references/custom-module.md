@@ -24,10 +24,10 @@ MessagePack bytes — decode and encode with the `rmpv` crate.
 | `join_attempt(presence, data)` → `JoinDecision` | someone subscribes (`data` = their subscribe `data`). `Accept(bytes)`: the bytes are their `state`. `Reject(reason)`: `unsubscribed` `403` with that reason |
 | `join` / `leave(presences, reason)` | members came or went — `presence.user_id`, `client_id`, `hidden` |
 | `message(message)` | `Immediate` mode, each message. **`message.sender.user_id` is verified** — the one identity a client cannot fake |
-| `tick(n, messages)` | `Tick` mode, `tickRate` times a second, with every message since the last tick |
+| `tick(n, messages)` | `Tick` mode: `tickRate` times a second while anyone is in the channel, with every message since the last tick — or none (*The `Tick` clock*) |
 | `signal(source, data)` | another channel of the same Realtime sent it with `send_to` |
 | `terminate(grace_ms)` | the node is going down |
-| `save` / `restore` (`State`) | the state as bytes: the engine snapshots it and restores it when the channel moves to another node |
+| `save` / `restore` (`State`) | the state as bytes: the engine saves it while the channel runs and when it stops, keeps it 24 hours, and restores it when the channel moves to another node or opens again — a channel name reused within a day gets its last state back |
 
 | Output (`Dispatcher`) | Does |
 |---|---|
@@ -43,6 +43,23 @@ MessagePack bytes — decode and encode with the `rmpv` crate.
 Nothing reaches outside the module — no network, files, system clock or system randomness.
 `host::now_ms()` (the event's time) and `host::random_u64()` (seeded per event) stand in for the last
 two.
+
+## The `Tick` clock
+
+In `Tick` mode the engine keeps the time; clients never drive it.
+
+- **`tick` runs whether or not anything was sent** — `messages` is then empty — from the first join
+  until the last member leaves; an empty channel does not tick. Countdowns, NPC moves, physics and
+  round ends go in `tick`, never in a client timer that sends "tick" messages.
+- **Measure time with `host::now_ms()`, never with `n`.** Ticks the channel falls behind on are
+  skipped, not made up, so counting ticks drifts; and `now_ms()` can repeat or step back (a move to
+  another node, a clock adjustment) — clamp the elapsed time at 0.
+- **A tick that changed nothing sends nothing** — the example below returns early. Broadcasting on
+  every tick sends tickRate messages a second to every member even while nobody moves.
+- `join`, `leave` and `signal` arrive at once, between ticks. A `reply` from `tick` is dropped — answer
+  one sender with `broadcast_to_for`, which is what `waitForResult` waits for.
+- A tick takes at most 1,000 messages and 384 KiB. Past that, and while ticks run late (over the
+  budget below, or paused after failing), sends are answered `BUSY` and the SDK retries.
 
 ## The crate
 
@@ -249,9 +266,11 @@ each problem, when it has:
   256 KiB.
 - SIMD, threads / atomics, GC, exception handling, tail calls, 64-bit or multiple memories.
 
-At run time each event gets about 20 million instructions (≈ 20 ms) and 100 ms of CPU. Past either —
-or on a panic — the event traps: its output is dropped and the handler starts over from `init`, with
-the current members joined again. Keep per-event work small, and never `unwrap` what a client sent.
+At run time each event gets about 20 million instructions (≈ 20 ms) and 100 ms of CPU; one `tick` is
+one event, so all its messages share that. Past either — or on a panic — the event traps: its output
+is dropped and the handler starts over from `init`, with the current members joined again. A failed
+`tick` loses its messages too, and ticks that keep failing pause for 1 to 5 seconds. Keep per-event
+work small, and never `unwrap` what a client sent.
 
 The Organization's connections at once (spine, *Plan caps*, Capacity Packs included) also set budgets
 that every channel of every handler shares, the built-ins included:
@@ -309,8 +328,11 @@ Personal Access Token; never call CMA over raw HTTP yourself.
 **A new version:** `cma_UpdateOneRealtimeModule` with `X-Weegloo-Version` = its `sys.version`, the
 `name` and the new `upload` — an Upload other than the latest version's becomes the next version
 (`Pending` again); without `upload` only the name changes. Then update each namespace to the new
-`moduleVersion`. Ten versions are kept: adding one drops the oldest that no namespace uses, and
-when every kept version is in use the upload is refused (`WGL422147`).
+`moduleVersion` — only channels with no saved state start on it (spine, *Which channels an update
+reaches*). A channel reopened with saved state resumes on the version that saved it, or starts over
+on the new one without that state once its version is no longer kept. Ten versions are kept: adding
+one drops the oldest that no namespace uses, and when every kept version is in use the upload is
+refused (`WGL422147`).
 
 **Deleting** (`cma_DeleteOneRealtimeModule`): refused while a namespace runs the module (`WGL422148`)
 — repoint or delete those namespaces first. A module left in the Space also blocks deleting the Space.

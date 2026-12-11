@@ -118,7 +118,7 @@ resends `name` and `activated`.
 | Field | Rules |
 |---|---|
 | `prefix` | `^[a-z][a-z0-9_-]{1,31}$`, unique in the Realtime (`WGL409003`), **immutable**. Omitted ⇒ a random 8-character one, so always set it |
-| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (1–60 Hz) — it runs at a fixed rate, for a handler that computes one game state per tick. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` handle each message the same way in both — `Tick` only holds it until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
+| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (1–60 Hz) — for a handler that computes one game state per tick: **the server runs it `tickRate` times a second by itself**, with the messages since the last tick or with none, while anyone is in the channel. Game time moves on with no client sending a timer message, and clients receive only what the handler broadcasts. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` handle each message the same way in both — `Tick` only holds it until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
 | `maxPresences` | the most **connections** one channel holds, 1–5,000 — each tab or device is one, so a person in two tabs takes two places; a full channel refuses the next join (`unsubscribed` `403`, reason `full`). `Visible` presence caps it at 1,000 (`WGL400114`), and so does `OpenWorld` (`WGL400118`) |
 | `presence` | `Visible` — join / leave events and the member list · `Hidden` — counts only · `Off` — neither |
 | `recovery` | `enabled` + `historySize` (up to 20 publications kept per channel): a reconnect re-delivers what it missed; without it the client gets a fresh `state` instead |
@@ -171,6 +171,15 @@ ship rooms that drop messages or refuse people.
 **A namespace update is a full replacement** — `cma_UpdateOneRealtimeNamespace` with every field and
 `X-Weegloo-Version` = its current `sys.version`; there is no PATCH tool. While a namespace changes,
 joins fail for a moment (`UNAVAILABLE`, reason `namespace changed`) and the SDK retries by itself.
+
+**Which channels an update reaches.** Channels already open take `access`, `maxPresences`,
+`presence`, `maxMessagesPerSecond` and `outbound` at once, `tickRate` within a second, and `mode` and
+`recovery` when they next open. A new **`handler`** — another built-in, a module version, a changed
+`config` — reaches only a channel with no saved state: an open channel keeps its own, and one reopened
+within 24 hours of its last save resumes on the handler and `config` it saved with, so a `ChatRoom`
+that has lines keeps its old `floodLimit`. Tell the user so rather than report the change as live. New
+channel names start on the new handler; moving every room now means deleting and recreating the
+namespace with the same prefix, which ends its channels and discards their state — ask first.
 
 ## Built-in handlers
 
@@ -245,9 +254,9 @@ Besides the built-ins, a namespace can run a handler you build — Rust on the
 user id, so rules the server must enforce go here: checking moves, one authoritative state per tick,
 results that count, matchmaking, kicking, events out to a Script.
 
-**Read `references/custom-module.md` before writing or registering one** (the crate, a worked example,
-what the engine refuses, the compute and memory budgets; upload → `cma_CreateRealtimeModule` → `Ready`
-→ attach).
+**Read `references/custom-module.md` before writing or registering one** (the crate, the `Tick` clock,
+a worked example, what the engine refuses, the compute and memory budgets; upload →
+`cma_CreateRealtimeModule` → `Ready` → attach).
 
 ## Client — `weegloo-realtime`
 
@@ -344,7 +353,8 @@ and how to take a member out of a room at once (`channel-kicks`).
   (≈ 220 Kbps) — past Free's 12,500 B/s, which holds 2 such players; Basic's 1 Mbps holds 8. A `Tick`
   handler that answers each tick with one broadcast (`OpenWorld`, or a custom one) sends each player
   one message a tick, however many updates came in: 10 `OpenWorld` players at 20 Hz, all moving, are
-  about 0.9 Mbps.
+  about 0.9 Mbps. The server ticks whether or not anyone sent anything, so a custom handler that
+  broadcasts on every tick, changed or not, keeps sending even while nobody moves.
 - **At the peak the month lasts hours:** sending non-stop at the plan's peak bandwidth uses Free's
   month in about 24 hours, Basic's in about 7 and Pro's in about 5. Anything that runs near its peak
   for longer than a test needs a Traffic Pack.
