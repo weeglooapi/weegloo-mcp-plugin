@@ -3,7 +3,7 @@
 Read this **only when** a namespace needs what `ChatRoom`, `Relay` and `OpenWorld` cannot give: the server checking
 each move, one authoritative game state per tick, a result that counts, sending to some members only,
 kicking, moving players between channels, or events out to a Script. It assumes the spine
-(`SKILL.md`) — namespaces, the client SDK, plan caps and message counting are there, not here.
+(`SKILL.md`) — namespaces, the client SDK, plan caps and how bytes are counted are there, not here.
 
 ## First — the SDK
 
@@ -231,9 +231,11 @@ canvas.addEventListener('pointermove', (event) => {
 In `Tick` mode `send()` resolves `accepted`. Do not pass `waitForResult` here: this handler's
 broadcast is not tied to one message (`broadcast_for` would be).
 
-**Messages:** a send counts once and every connection receiving a broadcast once more, so this
-handler costs r × N + tickRate × N a second for N players sending r a second — 10 players at 10 a
-second and 10 Hz use 200 a second, where `Relay` would use 1,100.
+**Bytes:** every broadcast goes to each receiver with about 70 bytes of envelope, so in `Tick` mode
+this handler sends at most tickRate × N messages a second to N players, each the whole position map,
+however often they send — 10 players at 10 Hz receive 100 a second, where `Relay` would send them
+1,000 for the same input. Both count against the plan's peak bandwidth and monthly data transfer
+(spine, *Usage*).
 
 ## What the engine refuses
 
@@ -251,36 +253,49 @@ At run time each event gets about 20 million instructions (≈ 20 ms) and 100 ms
 or on a panic — the event traps: its output is dropped and the handler starts over from `init`, with
 the current members joined again. Keep per-event work small, and never `unwrap` what a client sent.
 
-The plan also caps compute per **Organization**, shared by every channel: Free 5 million instructions a
-second, Basic 10 million, Pro 50 million, and handler memory per engine node of 96 / 160 / 1,600 MiB.
-Past either, sends are answered `BUSY` and joins `UNAVAILABLE` (`busy`); the SDK retries both, so an
-over-budget handler only looks slow — check per-event cost before blaming the network.
+The Organization's connections at once (spine, *Plan caps*, Capacity Packs included) also set budgets
+that every channel of every handler shares, the built-ins included:
+
+| | Free | Basic | Pro |
+|---|---|---|---|
+| Instructions a second, whole Organization | 5 million | 7 million | 12 million |
+| Handler memory per engine node — each channel reserves its module's declared maximum | 20 MiB | 60 MiB | 100 MiB |
+| `outbound` events, whole Organization (each rounded up to whole KiB) | 30 KiB/s | 30 KiB/s | 50 KiB/s |
+
+Past the instructions or the memory, sends are answered `BUSY` and joins `UNAVAILABLE` (`busy`); the
+SDK retries both, so an over-budget handler only looks slow — check per-event cost before blaming the
+network. Memory runs out first for a large module: a 16 MiB maximum allows one channel per engine node
+on Free, 2 MiB allows ten — declare the smallest maximum that works. `outbound` events past their
+budget are dropped.
 
 ## Register it and attach it
 
-Writes need a console login or a Personal Access Token whose role grants `realtime.Create` (update and
-delete too). **The MCP has no RealtimeModule tool.**
+The MCP tools are `cma_CreateRealtimeModule`, `cma_GetOneRealtimeModule` / `cma_GetListRealtimeModules`,
+`cma_UpdateOneRealtimeModule` and `cma_DeleteOneRealtimeModule`. Creating, updating and deleting need
+`realtime.Create` in the caller's role, through the MCP, a console login or a Personal Access Token.
+**If the session has none of these tools**, hand the user the request in step 2 for the console or a
+Personal Access Token; never call CMA over raw HTTP yourself.
 
 1. **Upload the `.wasm`.** The agent uses the `weegloo-upload` MCP (`CreateUpload` with `spaceId`, the
    absolute `filePath` and an `uploadToken`) and keeps the Upload's `sys.id`. An Upload expires within
    a day — create the module before then.
-2. **Create the module** — hand the user this request; never call CMA over raw HTTP yourself:
+2. **Create the module** — `cma_CreateRealtimeModule` with `spaceId` and:
 
-   ```http
-   POST https://cma.weegloo.com/v1/spaces/{spaceId}/realtime/modules
-
+   ```jsonc
+   // POST https://cma.weegloo.com/v1/spaces/{spaceId}/realtime/modules
    { "name": "Arena", "upload": { "sys": { "type": "Refer", "id": "<uploadId>", "targetType": "Upload" } } }
    ```
 
    Modules count per Organization: Free 3 · Basic 5 · Pro 50 (`WGL429001`).
 3. **Wait for `Ready`.** Version 1 starts `Pending` while the engine checks it, then turns `Ready`, or
-   `Failed` with `failures` — see `sys.versions` on `GET …/realtime/modules/{realtimeModuleId}`.
+   `Failed` with `failures` — poll that one module with `cma_GetOneRealtimeModule`, with backoff, and
+   read `sys.versions`.
 4. **Point a namespace at a `Ready` version** (`cma_CreateRealtimeNamespace` /
    `cma_UpdateOneRealtimeNamespace`):
 
    ```jsonc
    "mode": "Tick",
-   "tickRate": 10,                    // within the plan cap
+   "tickRate": 10,                    // 1–60
    "handler": {
      "type": "Module",
      "module": { "sys": { "type": "Refer", "id": "<realtimeModuleId>", "targetType": "RealtimeModule" } },
@@ -291,14 +306,14 @@ delete too). **The MCP has no RealtimeModule tool.**
 
    A version that is not `Ready` is refused (`WGL422146`); an unknown module or version is `WGL404001`.
 
-**A new version:** `PUT …/realtime/modules/{realtimeModuleId}` with `X-Weegloo-Version` = its
-`sys.version` and `{ "name", "upload" }` — an Upload other than the latest version's becomes the next
-version (`Pending` again); without `upload` only the name changes. Then update each namespace to the
-new `moduleVersion`. Ten versions are kept: adding one drops the oldest that no namespace uses, and
+**A new version:** `cma_UpdateOneRealtimeModule` with `X-Weegloo-Version` = its `sys.version`, the
+`name` and the new `upload` — an Upload other than the latest version's becomes the next version
+(`Pending` again); without `upload` only the name changes. Then update each namespace to the new
+`moduleVersion`. Ten versions are kept: adding one drops the oldest that no namespace uses, and
 when every kept version is in use the upload is refused (`WGL422147`).
 
-**Deleting:** refused while a namespace runs the module (`WGL422148`) — repoint or delete those
-namespaces first. A module left in the Space also blocks deleting the Space.
+**Deleting** (`cma_DeleteOneRealtimeModule`): refused while a namespace runs the module (`WGL422148`)
+— repoint or delete those namespaces first. A module left in the Space also blocks deleting the Space.
 
 ## Events out to a Script
 

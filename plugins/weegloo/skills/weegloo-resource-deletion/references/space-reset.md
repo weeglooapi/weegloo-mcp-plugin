@@ -67,7 +67,7 @@ Tag, so it may go at any point.
 ## What a reset cannot reach
 
 CMA has a delete endpoint for every resource above, but **the MCP tool set does not** — check this
-session's tool list. Commonly absent: **Tag**, **ServiceUser**, **AppInstallation**, **RealtimeModule**, saved
+session's tool list. Commonly absent: **Tag**, **ServiceUser**, **AppInstallation**, saved
 **search UIs / views**, **comments**. Those survive the reset: name them and point the user at the
 console rather than reporting the Space as empty. Comments and snapshots need no action of their own
 — they go with the Content, ContentType or Media they hang on.

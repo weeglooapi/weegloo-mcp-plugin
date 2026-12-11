@@ -58,7 +58,7 @@ codes, catchable in a `Try` (**`weegloo-script`**).
 | **Media** | `cma_DeleteOneMedia` |
 | **WebHosting** | `cma_DeleteOneWebHosting` |
 | **Realtime** | `cma_DeleteOneRealtime`, after `cma_DeleteOneRealtimeNamespace` for each of its namespaces — no such tools in the session ⇒ the user deletes them |
-| **RealtimeModule** | no MCP tool — the user deletes it, once no namespace runs it |
+| **RealtimeModule** | `cma_DeleteOneRealtimeModule`, once no namespace runs it — no such tool in the session ⇒ the user deletes it |
 
 **Everything else in the Space cascades and must NOT be deleted first.** SpaceRole, SpaceMembership,
 Locale, Tag, Comment, published projections, search UIs/views, ServiceLogin, ServiceUser,

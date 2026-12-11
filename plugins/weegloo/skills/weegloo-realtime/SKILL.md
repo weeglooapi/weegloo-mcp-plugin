@@ -25,8 +25,8 @@ channel, a **role granting `realtime.Execute`** to the identity that connects, a
 - **Multiplayer and online games** — a channel per match on the built-in `Relay` handler: each client
   sends its own moves or state and applies what the others send. The rules then run in the clients;
   whatever the server must decide (an allowed move, who won, matchmaking) needs a custom handler
-  (*Custom handlers*). Work out players per match and the monthly message count first (*Plan caps*,
-  *Usage*) — both are tight for games.
+  (*Custom handlers*). Work out players per match and the bytes a second they receive first (*Plan
+  caps*, *Usage*) — bandwidth, not connections, is what limits a game.
 - **Characters walking around a shared world** — a plaza, a map, an MMO-style field: the built-in
   `OpenWorld` handler. The server moves each character no faster than `maxSpeed`, and a world too big
   for one channel is split into cell channels it hands characters across.
@@ -107,7 +107,7 @@ resends `name` and `activated`.
   "prefix": "chat",                  // the part before ':' — set it; client code hard-codes it
   "name": "Chat rooms",              // label only, 1–64
   "mode": "Immediate",
-  "maxPresences": 3,                 // connections per channel — within the plan caps below
+  "maxPresences": 20,                // connections per channel, 1–5,000
   "presence": "Visible",
   "recovery": { "enabled": true, "historySize": 10 },
   "handler": { "type": "Builtin", "builtin": "ChatRoom", "config": { "recentMessages": 50 } },
@@ -118,35 +118,55 @@ resends `name` and `activated`.
 | Field | Rules |
 |---|---|
 | `prefix` | `^[a-z][a-z0-9_-]{1,31}$`, unique in the Realtime (`WGL409003`), **immutable**. Omitted ⇒ a random 8-character one, so always set it |
-| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (Hz) — it runs at a fixed rate, for a handler that computes one game state per tick. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` handle each message the same way in both — `Tick` only holds it until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
-| `maxPresences` | the most **connections** one channel holds — each tab or device is one, so a person in two tabs takes two places; a full channel refuses the next join (`unsubscribed` `403`, reason `full`). `Visible` presence caps it at 1,000 (`WGL400114`), and so does `OpenWorld` (`WGL400118`) |
+| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (1–60 Hz) — it runs at a fixed rate, for a handler that computes one game state per tick. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` handle each message the same way in both — `Tick` only holds it until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
+| `maxPresences` | the most **connections** one channel holds, 1–5,000 — each tab or device is one, so a person in two tabs takes two places; a full channel refuses the next join (`unsubscribed` `403`, reason `full`). `Visible` presence caps it at 1,000 (`WGL400114`), and so does `OpenWorld` (`WGL400118`) |
 | `presence` | `Visible` — join / leave events and the member list · `Hidden` — counts only · `Off` — neither |
-| `recovery` | `enabled` + `historySize` (publications kept per channel): a reconnect re-delivers what it missed; without it the client gets a fresh `state` instead |
+| `recovery` | `enabled` + `historySize` (up to 20 publications kept per channel): a reconnect re-delivers what it missed; without it the client gets a fresh `state` instead |
 | `handler` | `{ "type": "Builtin", "builtin": "ChatRoom" \| "Relay" \| "OpenWorld", "config"? }` or `{ "type": "Module", "module", "moduleVersion", "config"? }`; config ≤ 16 KiB — next section |
 | `access` | `{ "policy": "Public" }` (the default) · `{ "policy": "Personal" }` · `{ "policy": "Token", "script": <Script Refer>, "runAs"? }` — see *Who may join a channel* |
 | `maxMessagesPerSecond` | optional, 1–10,000 (default 10,000): what one channel takes from all its clients together; past it a send is answered busy and the SDK retries |
 | `outbound` | `{ "script": <Refer> }` — receives a custom handler's `outbound` events; leave it out with a built-in, which sends none |
 
-**Plan caps.** The first three are namespace values, refused on create and update (`WGL429008`); the
-rest hold on live traffic, per **Organization** — all its Realtimes and namespaces together. Handle
-each as the plan-limit rule says (explain, link the pricing page, ask):
+**Plan caps.** Three limits are the plan's, per **Organization** — all its Realtimes and namespaces
+together. Handle each as the plan-limit rule says (explain, link the pricing page, ask):
 
 | | Free | Basic | Pro | Past it |
 |---|---|---|---|---|
-| `maxPresences` — connections per channel | **3** | 10 | 100 | `WGL429008` |
-| `recovery.historySize` | 10 | 20 | 20 | `WGL429008` |
-| `tickRate` | 10 Hz | 20 Hz | 50 Hz | `WGL429008` |
-| Connections at once | **10** | 50 | 200 | `disconnected` `3504` |
-| Channels with someone in them | **3** | 5 | 50 | `unsubscribed` `403`, reason `channel limit` |
-| One message | **1 KiB** | 10 KiB | 64,000 B | `send()` rejects `TOO_LARGE` |
-| Sends a second, all clients together | **30** | 100 | 1,000 | `send()` rejects `RATE_LIMITED` — never retried |
-| Deliveries a second (each send × its receivers) | **100** | 1,000 | 5,000 | **dropped with no error**, unless the namespace has `recovery` on |
+| Connections at once | **10** | 30 | 50 | the next connection is refused: `disconnected` `3504` |
+| Peak bandwidth — bytes a second the server sends to all clients | **100 Kbps** (12,500 B/s) | 1 Mbps | 5 Mbps | pushes **dropped or delayed, with no error** |
+| Monthly data transfer — the same bytes, over a calendar month | **1 GiB** | 3 GiB | 10 GiB | the Organization's Realtime is **suspended** |
 
-A Realtime Pack (paid plans only) raises connections per channel to 1,000 (5,000 with Capacity Pack
-Pro) and tick to 60 Hz. **Free holds 10 connections and 3 busy channels across the whole Organization:** a
-channel per room or a `Personal` inbox per member stops at the third, and a room refuses its fourth
-connection. Design within that or say a paid plan is needed — disclose it in one red line rather than
-ship rooms that refuse people.
+- **Both count what the server sends to clients:** each publication's data plus about 70 bytes of
+  envelope, once per receiver (on `Relay` and `ChatRoom` the sender receives its own), and the replies
+  to the client's calls — connect, join (recovered messages included), send, presence. Heartbeats and
+  what clients send are not counted. Arithmetic: *Usage*.
+- **Past the peak bandwidth nothing is refused, so nothing tells the app.** On a channel with
+  `recovery`, messages arrive late — up to 5 seconds' worth; beyond that the SDK resubscribes to
+  recover them. Messages on a channel without `recovery`, messages to chosen users only and `join` /
+  `leave` events are **dropped**, and `presence()` / `presenceStats()` reject with `RATE_LIMITED`.
+  `send()` is still accepted. A channel whose messages must not be lost needs `recovery`.
+- **Past the monthly data transfer** tokens and new connections are refused (`disconnected` `1`,
+  `FORBIDDEN`) and open connections are closed for good (`3503`), until the next month, a Traffic Pack
+  or a plan upgrade covers what was used. Usage is checked about every 30 minutes, so it can run past
+  the limit before it stops.
+- **Channels open at once equal the connections** (10 / 30 / 50) — a channel counts while someone is
+  in it. The join that would open one more is `unsubscribed` `403`, reason `channel limit`, so a design
+  that keeps each person in several channels (a room, a `Personal` inbox, a lobby) meets it first.
+- **The same on every plan:** one message ≤ 64,000 bytes (`TOO_LARGE`); one connection sends ≤ 50 KiB
+  a second (`RATE_LIMITED`, *Client*); a namespace's `maxPresences` ≤ 5,000, `recovery.historySize`
+  ≤ 20 and `tickRate` ≤ 60 — a namespace past these is refused on save.
+
+**Realtime Packs** add to the plan's values — on Basic and Pro only, never Free, at most one of each
+kind per Organization. A **Capacity Pack** adds +50 / +200 / +1,000 connections and +10 / +50 / +100
+Mbps; a **Traffic Pack** adds +100 / +1,000 / +5,000 GiB a month. Beyond 1,050 connections (Pro plus
+the largest Capacity Pack) it is an Enterprise contract. A Pack whose payment fails suspends the
+Organization's Realtime from the next day, with no grace period. Prices:
+https://docs.weegloo.com/pricing/pricing/.
+
+**Free is for development and light tests** — 10 connections and 100 Kbps for the whole Organization;
+one 3-player `Relay` match at 10 updates a second already passes that bandwidth (*Usage*). Design
+within it or say a paid plan, usually with a Pack, is needed — disclose it in one red line rather than
+ship rooms that drop messages or refuse people.
 
 **A namespace update is a full replacement** — `cma_UpdateOneRealtimeNamespace` with every field and
 `X-Weegloo-Version` = its current `sys.version`; there is no PATCH tool. While a namespace changes,
@@ -158,7 +178,7 @@ joins fail for a moment (`UNAVAILABLE`, reason `namespace changed`) and the SDK 
 
 | | |
 |---|---|
-| The client sends | exactly `{ t: "<text>" }` — at most 4,096 UTF-8 bytes, and the whole message within the plan's size (Free 1 KiB: a longer line is `TOO_LARGE` before the handler sees it); any other key is refused |
+| The client sends | exactly `{ t: "<text>" }` — at most 4,096 UTF-8 bytes; any other key is refused |
 | Everyone in the room receives | `{ u: <sender's user id>, t: <text>, at: <epoch ms> }` as a `message` |
 | A refused line | only the sender gets the reply `{ e: "format" \| "length" \| "flood" }`; nothing is broadcast |
 | A joining member receives | the recent lines, oldest first, as `state` (at most `recentMessages`, ≤ 64 KiB) |
@@ -196,12 +216,14 @@ rule it enforces — actions, hits, scores and inventories stay client claims: a
   one cell of a grid of `cellSize` squares on x and z. A character crossing its border is handed to the
   next cell's channel by the server (the client gets that channel through `serverSubscribed`), and one
   near a border also shows in the neighboring cell. Any other name (`world:arena`) is one room with no
-  borders — enough while everyone fits one channel's `maxPresences`.
+  borders — enough while everyone fits one channel: its `maxPresences`, and the bandwidth below.
 - **Namespace:** `"mode": "Tick"` with a `tickRate` (anything else `WGL400117`), `maxPresences` at most
-  1,000 (`WGL400118`) and within the plan caps.
-- **A cell world takes one busy channel per occupied cell.** Free's 3 for the whole Organization end it
-  at the third occupied cell, and a character cannot cross into a cell that refuses it (full, or past
-  the plan) — it stays at the border. On Free, keep the world one room.
+  1,000 (`WGL400118`).
+- **Bandwidth fills before `maxPresences` does.** Each tick sends every player the characters that
+  moved, so a room's bytes grow with the square of its players: Free's 100 Kbps holds two or three at
+  20 Hz, Basic's 1 Mbps about ten (*Usage*; the formula is in `references/open-world.md`).
+- A character cannot cross into a cell that refuses it (full, or past the Organization's channels open
+  at once) — it stays at the border.
 
 `config` keys — any other key or a value out of range is refused with `WGL400116`:
 
@@ -224,7 +246,8 @@ user id, so rules the server must enforce go here: checking moves, one authorita
 results that count, matchmaking, kicking, events out to a Script.
 
 **Read `references/custom-module.md` before writing or registering one** (the crate, a worked example,
-what the engine refuses; upload → create — no MCP tool → `Ready` → attach).
+what the engine refuses, the compute and memory budgets; upload → `cma_CreateRealtimeModule` → `Ready`
+→ attach).
 
 ## Client — `weegloo-realtime`
 
@@ -274,21 +297,26 @@ The rules that keep a view correct:
 - **Never hard-code the gateway.** The token response carries the WebSocket `endpoint` and the SDK
   connects there; the only host the app names is `https://realtime.weegloo.com`.
 - **Await or `catch` every `send()`** — a rejected promise nobody handles is an unhandled rejection.
-- **Sends are capped twice** — 50 a second per connection, and the Organization's sends a second for
-  every client together (*Plan caps*, Free 30). Past either, `send()` rejects with `RATE_LIMITED` and
-  the SDK does **not** retry; `presence()` and `presenceStats()` count as sends. For per-frame input,
-  send the latest state at a fixed rate instead.
+- **One connection sends at most 50 KiB a second** (bursts of 100 KiB): a send counts its data and id
+  in whole KiB, at least 1, and `presence()` / `presenceStats()` count 1. Past it `send()` rejects with
+  `RATE_LIMITED` and the SDK does **not** retry. For per-frame input, send the latest state at a fixed
+  rate instead.
 
 When a connection stops or a channel ends — read the code before suspecting the app:
 
 | Event · `code` | Meaning |
 |---|---|
-| `disconnected` · `1` | the Weegloo token was refused (`error.code` `UNAUTHORIZED` / `FORBIDDEN` / `NOT_FOUND`): a PAT, console or DeliveryAccessToken; a role without `realtime.Execute`; the Organization's Realtime suspended (monthly messages used up, an unpaid Realtime Pack); a wrong `realtimeId` |
+| `disconnected` · `1` | the Weegloo token was refused (`error.code` `UNAUTHORIZED` / `FORBIDDEN` / `NOT_FOUND`): a PAT, console or DeliveryAccessToken; a role without `realtime.Execute`; the Organization's Realtime suspended (monthly data transfer used up, an unpaid Realtime Pack); a wrong `realtimeId` |
 | `disconnected` · `3503` | the Realtime is `activated: false` or deleted, or the Organization is suspended |
 | `disconnected` · `3504` | the Organization reached its plan's concurrent connections |
-| `unsubscribed` · `403` | the join was refused — `reason` `full` (`maxPresences`), `channel limit` (the plan's busy channels), `no namespace` (no namespace has that prefix), `kicked`, `forbidden`, `suspended`, `disabled`, or a custom handler's own reason |
+| `unsubscribed` · `403` | the join was refused — `reason` `full` (`maxPresences`), `channel limit` (the Organization's channels open at once), `storage limit` / `user storage limit` (below), `no namespace` (no namespace has that prefix), `kicked`, `forbidden`, `suspended`, `disabled`, or a custom handler's own reason |
 | `unsubscribed` · `1` | a `Token` channel its access Script did not allow, or the Organization's Script executions ran out (`error.code` `FORBIDDEN`) |
 | `unsubscribed` · `2100` | the namespace was deleted |
+
+`storage limit` and `user storage limit` refuse only a **new room** — a channel that kept no state in
+the last 24 hours: the first once the Organization's storage for channel state is full, the second once
+one user (for an anonymous connection, its network) has opened too many new rooms that day. Rooms that
+kept state still take joins.
 
 The full code tables and the rest of the API — presence calls, send statuses, tick mode, channels the
 server assigns, Node.js 20: `references/sdk-client.md`.
@@ -310,18 +338,21 @@ and how to take a member out of a room at once (`channel-kicks`).
 
 ## Usage
 
-- **Monthly messages, per Organization, in 1 KiB units.** A send counts once and every connection that
-  receives it once more — one line to a 10-person room is 11. Free includes 1,000,000 a month; past
-  the allowance the Organization's Realtime is suspended — new connections and tokens refused, open
-  connections closed — until the next month or an upgrade (a paid plan can also add a Traffic Pack).
-- **A game multiplies it.** On `Relay`, N players each sending r updates a second use r × N × (N + 1)
-  a second: one 3-player match at 10 a second is already at Free's 30 sends a second and uses its
-  month in about 2.3 hours; a 10-player match uses Pro's 10,000,000 in about 2.5 hours. A `Tick` handler that answers each tick with
-  one broadcast (`OpenWorld`, or a custom one) uses r × N + tickRate × N — 200 a second instead of 1,100 for that 10-player match.
-  Show the user this arithmetic before picking a send rate; send changes only, at the lowest rate
-  that still looks smooth, each message under 1 KiB.
-- Plans also cap Realtimes and namespaces per Organization (`WGL429001`); the live caps are under
-  *Plan caps*. Upgrade path: https://docs.weegloo.com/pricing/pricing/.
+- Bytes, counted as under *Plan caps*: one 300-byte chat line to a 10-person room sends about 3,700
+  (its data plus the ~70-byte envelope, to each of the 10).
+- **A game multiplies it.** On `Relay`, N players each sending r updates of D bytes a second make the
+  server send r × N² × (D + 70) bytes a second: 4 players at 10 updates of 100 bytes is 27,200 B/s
+  (≈ 220 Kbps) — past Free's 12,500 B/s, which holds 2 such players; Basic's 1 Mbps holds 8. A `Tick`
+  handler that answers each tick with one broadcast (`OpenWorld`, or a custom one) sends each player
+  one message a tick, however many updates came in: 10 `OpenWorld` players at 20 Hz, all moving, are
+  about 0.9 Mbps.
+- **At the peak the month lasts hours:** sending non-stop at the plan's peak bandwidth uses Free's
+  month in about 24 hours, Basic's in about 7 and Pro's in about 5. Anything that runs near its peak
+  for longer than a test needs a Traffic Pack.
+- Show the user this arithmetic before picking a send rate; send changes only, at the lowest rate that
+  still looks smooth, and keep messages small (`forceFloat32` for game coordinates).
+- Plans also cap Realtimes, namespaces and RealtimeModules per Organization (`WGL429001`); the live
+  limits are under *Plan caps*. Upgrade path: https://docs.weegloo.com/pricing/pricing/.
 
 ## Deleting
 

@@ -24,7 +24,7 @@ await channel.send([x, y, z, yaw]);           // or [x, y, z, yaw, action] — a
 
 - **There is no reply, and a send is not broadcast by itself.** Each tick takes the user's **last** valid
   move of that tick, so send at most `tickRate` times a second, and only when the character moved —
-  every extra send still counts against the plan and is thrown away.
+  every extra send still uses the connection's send limit and is thrown away.
 - Any other shape — an object, three or six numbers, a non-finite number, an action outside 0–255 — is
   dropped without a word.
 - The server moves the character toward the sent position by at most `maxSpeed` × 1.25 × the time
@@ -76,9 +76,10 @@ So the client keeps **one current channel: the one whose `state` came last.** It
 from that channel, sends moves to it, and ignores whatever an older channel still says — including its
 `unsubscribed` `2000`, which is the hand-off finishing, not a kick.
 
-A cell that refuses the character (full, or past the plan's busy channels) keeps it near the border of
-the old cell; the server tries again about 10 seconds later. If the **current** channel itself ends,
-join again: subscribe to the cell of your last position, with that position as `data`.
+A cell that refuses the character (full, or past the Organization's channels open at once) keeps it
+near the border of the old cell; the server tries again about 10 seconds later. If the **current**
+channel itself ends, join again: subscribe to the cell of your last position, with that position as
+`data`.
 
 ## A client
 
@@ -138,9 +139,12 @@ async function sendMove(x, y, z, yaw, action = 0) {
 
 ## Cost
 
-- A tick with any move sends one publication to every connection in the channel — at most
-  `tickRate` × N deliveries, the spine's `r × N + tickRate × N`. A crowd standing still costs nothing.
-- Monthly messages count in 1 KiB units and an entry takes about 30 bytes plus the user id, so a list of
-  more than about 15–20 characters counts more than once for each receiver.
+- A tick with any move sends one publication to every connection in the channel, listing the characters
+  that moved: about 70 bytes of envelope plus an entry of about 30 bytes and the user id per character.
+  A channel of N players that all move sends about N × tickRate × (70 + N × entry) bytes a second —
+  with 20-character ids, 10 players at 20 Hz are about 114,000 B/s (≈ 0.9 Mbps), most of Basic's
+  1 Mbps peak bandwidth. A crowd standing still costs nothing.
+- The bytes grow with the square of the players in one channel: a crowd needs a paid plan with a
+  Capacity Pack, or a cell world that keeps each channel small.
 - A cell world adds the ghosts: each character near a border goes to every occupied neighboring cell
   when it moves, and again once a second.
