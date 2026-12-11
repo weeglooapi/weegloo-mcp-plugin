@@ -10,23 +10,18 @@ Weegloo serves it from `https://weegloo-media.com/static/libs/realtime/`. It def
 `WeeglooRealtime` — the client class, with `WeeglooRealtime.RealtimeError` and
 `WeeglooRealtime.RealtimeChannel` on it.
 
-**A deployed site pins the hashed file together with its `integrity`**, so a CDN update cannot ship a
-new build into it and the browser refuses a file that is not the one you tested. For 0.1.2:
-
 ```html
-<script
-  src="https://weegloo-media.com/static/libs/realtime/weegloo-realtime.f120a6c7.min.js"
-  integrity="sha384-w5/w7xAgOrjP+h/EwppyaK2og9WBU+ZI4n52npCBK95eytdsF/ud0Ix9RzFkMnG8"
-  crossorigin="anonymous"></script>
+<script src="https://weegloo-media.com/static/libs/realtime/weegloo-realtime.min.js"></script>
 ```
 
-A newer version has its own file and value: `manifest.json` in the same folder names the current
-version's `files["weegloo-realtime.min.js"].pinned` and `.integrity`. Take the `integrity` from that
-manifest only — the npm package's build of the same version is a different file with a different
-value. Never drop the attribute to make a mismatch go away.
+`weegloo-realtime.min.js` is always the newest build. Load it **without** `integrity`: the file
+changes with each release, and the browser would then refuse it.
 
-`weegloo-realtime.min.js` (no hash) is always the newest build — for a prototype. Load it **without**
-`integrity`: the file changes with each release, and the browser would then refuse it.
+To pin one version instead — the site then keeps that build through later releases — use the hashed
+file and the `integrity` that `manifest.json` in the same folder names for it
+(`files["weegloo-realtime.min.js"].pinned` and `.integrity`), with `crossorigin="anonymous"`. Take the
+`integrity` from that manifest only — the npm package's build of the same version is a different file
+with a different value. Never drop the attribute to make a mismatch go away.
 
 ## A one-file chat page
 
@@ -49,10 +44,7 @@ the sign-in callback does not work from `file://`). The namespace `chat` runs th
 <p id="status"></p>
 
 <script src="https://weegloo-media.com/static/libs/service-login/service-login.min.js"></script>
-<script
-  src="https://weegloo-media.com/static/libs/realtime/weegloo-realtime.f120a6c7.min.js"
-  integrity="sha384-w5/w7xAgOrjP+h/EwppyaK2og9WBU+ZI4n52npCBK95eytdsF/ud0Ix9RzFkMnG8"
-  crossorigin="anonymous"></script>
+<script src="https://weegloo-media.com/static/libs/realtime/weegloo-realtime.min.js"></script>
 <script>
   const SPACE_ID = 'YOUR_SPACE_ID';
   const REALTIME_ID = 'YOUR_REALTIME_ID';

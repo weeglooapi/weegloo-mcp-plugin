@@ -257,9 +257,8 @@ npm install weegloo-realtime    # ESM + CommonJS, types included; Node.js 22+ as
 
 A static site (Weegloo WebHosting) loads the `<script>` build instead —
 `https://weegloo-media.com/static/libs/realtime/weegloo-realtime.min.js`, which defines the global
-`WeeglooRealtime` and is always the newest build. A deployed site pins the hashed file and the
-`integrity` that the same folder's `manifest.json` names; that tag, and a complete one-file chat page,
-are in **`references/sdk-client.md`**.
+`WeeglooRealtime` and is always the newest build; load it without `integrity`. A complete one-file
+chat page, and how to pin one version instead, are in **`references/sdk-client.md`**.
 
 ```js
 import { WeeglooRealtime } from 'weegloo-realtime';
