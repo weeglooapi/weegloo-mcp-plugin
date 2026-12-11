@@ -60,6 +60,12 @@ which the SDK calls for you. **Only two kinds of token are accepted:**
 | **SpaceAccessToken** (`SPCAT…`, `weegloo-space-access-token`) | ✅ anonymous — each connection gets its own user id, new on every reconnect | the bound `SpaceRole` |
 | Personal Access Token, console login, the MCP token, **DeliveryAccessToken** — any other token | ❌ refused — no Realtime scope | — |
 
+- **Pick the token by whether the product signs people in.** No sign-in, anyone may join → a
+  SpaceAccessToken. Anything that depends on who the person is — a `Personal` inbox, `Token` rooms for
+  invited or paying members only, scores, kicks or bans a custom handler keeps per user — needs
+  ServiceLogin members: an anonymous connection gets a new user id on every reconnect, so a kick lasts
+  only until it reconnects, and a `Token` access Script sees only the SpaceAccessToken's id, the same
+  for everyone holding it.
 - **An admin page signed in with the console login cannot join channels, and neither can you
   through MCP.** A connection can only be tried from product code, with one of the two tokens above.
 - **A SpaceAccessToken in a public page is readable by anyone.** Bind it to a role that grants
