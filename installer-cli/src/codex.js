@@ -481,11 +481,12 @@ export function printCodexLoginNotice() {
   );
   console.log(chalk.bold.cyan('  └' + line + '┘'));
   console.log();
+  console.log(chalk.dim('  This login is for the Codex CLI.'));
   console.log(
-    chalk.dim('  weegloo-upload needs no login: it gets its upload token from weegloo.')
+    chalk.yellow('  The ChatGPT/Codex desktop app keeps its own sign-in: it asks once, inside the app.')
   );
   console.log(
-    chalk.dim('  The weegloo HTTP MCP server needs this login step separately.')
+    chalk.dim('  weegloo-upload needs no login: it gets its upload token from weegloo.')
   );
   console.log();
 }
@@ -529,6 +530,10 @@ export async function handleCodexMcpLogin() {
     console.log();
     console.log(chalk.bold.white(`    ${CODEX_LOGIN_CMD}`));
     console.log();
+    console.log(
+      chalk.dim('  Using only the ChatGPT/Codex desktop app? Nothing to run: the app asks you to sign in.')
+    );
+    console.log();
     return;
   }
 
@@ -547,6 +552,9 @@ export async function handleCodexMcpLogin() {
   }
 
   console.log();
-  console.log(chalk.bold.green('  ✔  Codex MCP login completed.'));
+  console.log(chalk.bold.green('  ✔  Codex CLI signed in to weegloo.'));
+  console.log(
+    chalk.yellow('     The ChatGPT/Codex desktop app does not share this login: sign in once more inside the app.')
+  );
   console.log();
 }
