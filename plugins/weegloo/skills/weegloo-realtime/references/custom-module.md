@@ -74,7 +74,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-weegloo-realtime-handler = "0.1"
+weegloo-realtime-handler = "1"
 rmpv = "1"
 
 [profile.release]
