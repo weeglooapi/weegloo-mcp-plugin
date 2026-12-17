@@ -28,7 +28,7 @@ channel, a **role granting `realtime.Execute`** to the identity that connects, a
   (*Custom handlers*). Work out players per match and the bytes a second they receive first (*Plan
   caps*, *Usage*) — bandwidth, not connections, is what limits a game.
 - **Characters walking around a shared world** — a plaza, a map, an MMO-style field: the built-in
-  `OpenWorld` handler. The server moves each character no faster than `maxSpeed`, and a world too big
+  `OpenWorld` handler. The server caps how far each character moves (`maxSpeed`), and a world too big
   for one channel is split into cell channels it hands characters across.
 - **Chat** — the built-in `ChatRoom` handler: a flood limit, recent lines for late joiners.
 - **Who's here** — presence: join / leave events and the member list, or only a count.
@@ -117,19 +117,19 @@ resends `name` and `activated`.
   "presence": "Visible",
   "recovery": { "enabled": true, "historySize": 10 },
   "handler": { "type": "Builtin", "builtin": "ChatRoom", "config": { "recentMessages": 50 } },
-  "access": { "policy": "Public" }
+  "access": { "policy": "Public", "runAs": "Author" }   // MCP requires runAs on every policy
 }
 ```
 
 | Field | Rules |
 |---|---|
 | `prefix` | `^[a-z][a-z0-9_-]{1,31}$`, unique in the Realtime (`WGL409003`), **immutable**. Omitted ⇒ a random 8-character one, so always set it |
-| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (1–60 Hz) — for a handler that computes one game state per tick: **the server runs it `tickRate` times a second by itself**, with the messages since the last tick or with none, while anyone is in the channel. Game time moves on with no client sending a timer message, and clients receive only what the handler broadcasts. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` handle each message the same way in both — `Tick` only holds it until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
+| `mode` | `Immediate` — the handler runs on every message · `Tick` + `tickRate` (1–60 Hz) — for a handler that computes one game state per tick: **the server runs it `tickRate` times a second by itself**, with the messages since the last tick or with none, while anyone is in the channel. Game time moves on with no client sending a timer message, and clients receive only what the handler broadcasts. **`OpenWorld` runs only in `Tick`** (`WGL400117`). `Relay` and `ChatRoom` gain nothing from `Tick` — it only holds each message until the next tick — so give them `Immediate`. `tickRate` is required for `Tick` and refused for `Immediate` |
 | `maxPresences` | the most **connections** one channel holds, 1–5,000 — each tab or device is one, so a person in two tabs takes two places; a full channel refuses the next join (`unsubscribed` `403`, reason `full`). `Visible` presence caps it at 1,000 (`WGL400114`), and so does `OpenWorld` (`WGL400118`) |
 | `presence` | `Visible` — join / leave events and the member list · `Hidden` — counts only · `Off` — neither |
-| `recovery` | `enabled` + `historySize` (up to 20 publications kept per channel): a reconnect re-delivers what it missed; without it the client gets a fresh `state` instead |
+| `recovery` | `enabled` + `historySize` (up to 20 publications kept per channel, 248 KiB at most): a reconnect within 10 minutes re-delivers what it missed; without it, or after a longer gap, the client gets a fresh `state` instead |
 | `handler` | `{ "type": "Builtin", "builtin": "ChatRoom" \| "Relay" \| "OpenWorld", "config"? }` or `{ "type": "Module", "module", "moduleVersion", "config"? }`; config ≤ 16 KiB — next section |
-| `access` | `{ "policy": "Public" }` (the default) · `{ "policy": "Personal" }` · `{ "policy": "Token", "script": <Script Refer>, "runAs"? }` — see *Who may join a channel* |
+| `access` | `{ "policy": "Public" }` (the default) · `{ "policy": "Personal" }` · `{ "policy": "Token", "script": <Script Refer> }`, each with `runAs` — `Author` (the default) or `Caller`; the MCP tools require it on every policy — see *Who may join a channel* |
 | `maxMessagesPerSecond` | optional, 1–10,000 (default 10,000): what one channel takes from all its clients together; past it a send is answered busy and the SDK retries |
 | `outbound` | `{ "script": <Refer> }` — receives a custom handler's `outbound` events; leave it out with a built-in, which sends none |
 
@@ -146,11 +146,14 @@ together. Handle each as the plan-limit rule says (explain, link the pricing pag
   envelope, once per receiver (on `Relay` and `ChatRoom` the sender receives its own), and the replies
   to the client's calls — connect, join (recovered messages included), send, presence. Heartbeats and
   what clients send are not counted. Arithmetic: *Usage*.
-- **Past the peak bandwidth nothing is refused, so nothing tells the app.** On a channel with
-  `recovery`, messages arrive late — up to 5 seconds' worth; beyond that the SDK resubscribes to
-  recover them. Messages on a channel without `recovery`, messages to chosen users only and `join` /
-  `leave` events are **dropped**, and `presence()` / `presenceStats()` reject with `RATE_LIMITED`.
-  `send()` is still accepted. A channel whose messages must not be lost needs `recovery`.
+- **Past the peak bandwidth `send()` is still accepted, so nothing tells the sender.** On a channel
+  with `recovery` the server keeps delivering until the Organization is about 5 seconds' worth over;
+  beyond that it skips messages, and the SDK resubscribes by itself to recover them late (while the
+  Organization stays over, the channel reports `error` `UNAVAILABLE`, reason `resync`) — at most
+  `historySize` of them; a longer gap arrives as a fresh `state`. Messages on a channel without
+  `recovery`, messages to chosen users only and `join` / `leave` events are **dropped**, and
+  `presence()` / `presenceStats()` reject with `RATE_LIMITED`. A channel whose messages must not be
+  lost needs `recovery`.
 - **Past the monthly data transfer** tokens and new connections are refused (`disconnected` `1`,
   `FORBIDDEN`) and open connections are closed for good (`3503`), until the next month, a Traffic Pack
   or a plan upgrade covers what was used. Usage is checked about every 30 minutes, so it can run past
@@ -163,11 +166,11 @@ together. Handle each as the plan-limit rule says (explain, link the pricing pag
   ≤ 20 and `tickRate` ≤ 60 — a namespace past these is refused on save.
 
 **Realtime Packs** add to the plan's values — on Basic and Pro only, never Free, at most one of each
-kind per Organization. A **Capacity Pack** adds +50 / +200 / +1,000 connections and +10 / +50 / +100
-Mbps; a **Traffic Pack** adds +100 / +1,000 / +5,000 GiB a month. Beyond 1,050 connections (Pro plus
-the largest Capacity Pack) it is an Enterprise contract. A Pack whose payment fails suspends the
-Organization's Realtime from the next day, with no grace period. Prices:
-https://docs.weegloo.com/pricing/pricing/.
+kind per Organization. A **Capacity Pack** currently adds +50 / +200 / +1,000
+connections and +10 / +50 / +100 Mbps; a **Traffic Pack** +100 / +1,000 / +5,000 GiB a month. Weegloo
+sets these amounts and can change them. Beyond 1,050 connections (Pro plus the largest Capacity Pack)
+it is an Enterprise contract. A Pack whose payment fails suspends the Organization's Realtime from the
+next day, with no grace period. Prices: https://docs.weegloo.com/pricing/pricing/.
 
 **Free is for development and light tests** — 10 connections and 100 Kbps for the whole Organization;
 one 3-player `Relay` match at 10 updates a second already passes that bandwidth (*Usage*). Design
@@ -195,7 +198,7 @@ namespace with the same prefix, which ends its channels and discards their state
 |---|---|
 | The client sends | exactly `{ t: "<text>" }` — at most 4,096 UTF-8 bytes; any other key is refused |
 | Everyone in the room receives | `{ u: <sender's user id>, t: <text>, at: <epoch ms> }` as a `message` |
-| A refused line | only the sender gets the reply `{ e: "format" \| "length" \| "flood" }`; nothing is broadcast |
+| A refused line | only the sender gets the reply `{ e: "format" \| "length" \| "flood" }`; nothing is broadcast. In `Tick` mode it comes instead as a `message` `{ e }` to that user's connections, and `send()` resolves `accepted` |
 | A joining member receives | the recent lines, oldest first, as `state` (at most `recentMessages`, ≤ 64 KiB) |
 
 `config` keys — any other key is refused with `WGL400113`:
@@ -233,12 +236,15 @@ rule it enforces — actions, hits, scores and inventories stay client claims: a
   near a border also shows in the neighboring cell. Any other name (`world:arena`) is one room with no
   borders — enough while everyone fits one channel: its `maxPresences`, and the bandwidth below.
 - **Namespace:** `"mode": "Tick"` with a `tickRate` (anything else `WGL400117`), `maxPresences` at most
-  1,000 (`WGL400118`).
+  1,000 (`WGL400118`). Keep `tickRate` at 20 or below where the speed limit must hold: a step counts as
+  at least 50 ms, so a client sending on every tick can move up to 1.25 × tickRate / 20 × `maxSpeed`
+  (3.75 × at 60 Hz).
 - **Bandwidth fills before `maxPresences` does.** Each tick sends every player the characters that
   moved, so a room's bytes grow with the square of its players: Free's 100 Kbps holds two or three at
   20 Hz, Basic's 1 Mbps about ten (*Usage*; the formula is in `references/open-world.md`).
-- A character cannot cross into a cell that refuses it (full, or past the Organization's channels open
-  at once) — it stays at the border.
+- A cell that refuses a character (full, or past the Organization's channels open at once) leaves it in
+  its old channel: it can still walk up to one cell past the border, seen there only as a ghost, and the
+  server tries the hand-off again about 10 seconds later.
 
 `config` keys — any other key or a value out of range is refused with `WGL400116`:
 
@@ -305,6 +311,10 @@ try {
 
 The rules that keep a view correct:
 
+- **A channel name is `prefix:name`, and after the prefix only 1–128 ASCII letters, digits and
+  `_ - . : @ =`.** `subscribe()` throws at once on any other name (`INVALID_CHANNEL`), so name a room by
+  an id, never by a title someone typed (Korean text, spaces). It also throws on a name this client
+  already holds (`ALREADY_SUBSCRIBED`): a view shown again takes it with `realtime.channel(name)`.
 - **`state` replaces, `message` adds.** `state` comes on the first join and again whenever a reconnect
   could not recover what was missed; appending it shows every line twice.
 - **`unsubscribed` is final** — that channel object is done; subscribe again for a new one.

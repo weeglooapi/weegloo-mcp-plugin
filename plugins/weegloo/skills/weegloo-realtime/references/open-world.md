@@ -11,8 +11,9 @@ assumes the spine (`SKILL.md`): the namespace fields, the `config` keys, the SDK
 | `world:arena` — any name that is not a cell's | one room with no borders; a character may appear anywhere in it |
 | `world:main.3_-7` — `<prefix>:<world>.<x>_<z>` | the cell at column 3, row −7 of the world `main`: `Math.floor(x / cellSize)` and `Math.floor(z / cellSize)`; y does not count |
 
-- Write the two numbers plainly: `03` or `+3` makes the name a room, with no error. The world part tells
-  worlds apart within one namespace.
+- Write the two numbers plainly: `03` makes the name a room, with no error, and `+3` is no channel name
+  at all — `subscribe()` throws `INVALID_CHANNEL`. The world part tells worlds apart within one
+  namespace.
 - The client names a cell only to join its first one — after that the server moves it from cell to
   cell. Keep `cellSize` as one constant equal to the namespace's `config.cellSize`.
 
@@ -28,8 +29,12 @@ await channel.send([x, y, z, yaw]);           // or [x, y, z, yaw, action] — a
 - Any other shape — an object, three or six numbers, a non-finite number, an action outside 0–255 — is
   dropped without a word.
 - The server moves the character toward the sent position by at most `maxSpeed` × 1.25 × the time
-  since its last move (counted as 50–500 ms), along x and z; y is taken as sent. A client faster than
-  `maxSpeed` sees its own character pulled back — keep the game's speed within it.
+  since its last move, along x and z; y is taken as sent. A client faster than that sees its own
+  character pulled back — keep the game's speed within `maxSpeed`.
+- That time is counted as 50–500 ms, which bends the limit both ways. Above 20 Hz a client sending on
+  every tick can move up to 1.25 × tickRate / 20 × `maxSpeed` (3.75 × at 60 Hz) — keep `tickRate` at
+  20 or below where the limit must hold. A moving character that sends less than twice a second has its
+  steps cut short.
 - In a cell, a move stays within that cell and the eight around it; the hand-off comes before that.
 - Pass `forceFloat32: true` to `new WeeglooRealtime(...)`: the server keeps positions as 32-bit floats
   anyway, and the messages get smaller.
@@ -62,7 +67,7 @@ The join data and every publication are `[kind, list]`; an entry is `[userId, x,
 - Your own character is in the lists too, where the server allowed it: draw it from local input and pull
   it to the server's position when the two drift apart.
 - A crowded channel can send several `0` publications in one tick, and when the join data cannot hold
-  every character the rest follow as `0` right after it — so `0` always sets, never replaces.
+  every character, all of them follow as `0` right after it — so `0` always sets, never replaces.
 
 ## Crossing cells
 
@@ -76,10 +81,11 @@ So the client keeps **one current channel: the one whose `state` came last.** It
 from that channel, sends moves to it, and ignores whatever an older channel still says — including its
 `unsubscribed` `2000`, which is the hand-off finishing, not a kick.
 
-A cell that refuses the character (full, or past the Organization's channels open at once) keeps it
-near the border of the old cell; the server tries again about 10 seconds later. If the **current**
-channel itself ends, join again: subscribe to the cell of your last position, with that position as
-`data`.
+A cell that refuses the character (full, or past the Organization's channels open at once) leaves it in
+the old channel: it can still move anywhere in the old cell and the eight around it — so up to one cell
+into the refused one, where that cell's players see it only as a ghost — and the server tries the
+hand-off again about 10 seconds later. If the **current** channel itself ends, join again: subscribe to
+the cell of your last position, with that position as `data`.
 
 ## A client
 
@@ -146,5 +152,5 @@ async function sendMove(x, y, z, yaw, action = 0) {
   1 Mbps peak bandwidth. A crowd standing still costs nothing.
 - The bytes grow with the square of the players in one channel: a crowd needs a paid plan with a
   Capacity Pack, or a cell world that keeps each channel small.
-- A cell world adds the ghosts: each character near a border goes to every occupied neighboring cell
-  when it moves, and again once a second.
+- A cell world adds the ghosts: each character near a border goes to the occupied neighboring cells it
+  is near — one across an edge, up to three at a corner — when it moves, and again once a second.

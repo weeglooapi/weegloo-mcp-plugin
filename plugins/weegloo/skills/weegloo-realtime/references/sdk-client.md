@@ -183,11 +183,16 @@ view opens, never on a timer — `join` / `leave` keep a `Visible` list current.
   `{ waitForResult: true }` makes `send()` wait for that publication (`resultTimeout`, 2 s) — only with
   handlers that tie a result to the message (`ChatRoom` and `Relay` do, `OpenWorld` does not); with a handler that answers
   with one state per tick it sends every message twice.
-- Rejections are `RealtimeError`s: `REJECTED` (the handler refused — `error.reason`), `BUSY`,
-  `RATE_LIMITED` (over 50 KiB a second of sends on one connection; for `presence()` and
-  `presenceStats()`, also the Organization over its peak bandwidth — never retried), `TOO_LARGE` (over
-  64,000 bytes), `BAD_REQUEST` (nested deeper than 64, or a value MessagePack cannot carry),
-  `NOT_SUBSCRIBED`, `TIMEOUT`, `DISCONNECTED`.
+- Rejections are `RealtimeError`s: `REJECTED` (the handler refused — `error.reason`), `BUSY` (the
+  channel or the cluster stayed busy through the retries), `RATE_LIMITED` (over 50 KiB a second of
+  sends on one connection; for `presence()` and `presenceStats()`, also the Organization over its peak
+  bandwidth — never retried), `TOO_LARGE` (over 64,000 bytes), `BAD_REQUEST` (nested deeper than 64, or
+  a value MessagePack cannot carry), `FORBIDDEN` (presence on `Off`), `NOT_SUBSCRIBED`, `TIMEOUT`,
+  `DISCONNECTED`, `UNAVAILABLE` (the retries ran out after the connection dropped), `DECODE_FAILED` (an
+  answer the SDK could not read).
+- `subscribe()` throws at once: `INVALID_CHANNEL` (a name outside `prefix:` + 1–128 ASCII letters,
+  digits and `_ - . : @ =`), `ALREADY_SUBSCRIBED` (take that channel with `channel(name)`), `TOO_LARGE`
+  (`data` over 4 KiB).
 
 ## Channels the server assigns
 
@@ -211,7 +216,7 @@ realtime.on('serverSubscribed', (match) => {
 |---|---|
 | `0` | `disconnect()` |
 | `1` | the Weegloo token was refused — `error.code` `UNAUTHORIZED`, `FORBIDDEN` (no permission, or the Organization's Realtime suspended — over its monthly data transfer, or an unpaid Realtime Pack), `NOT_FOUND` — or the setup is wrong (`BAD_REQUEST`, e.g. no WebSocket on Node.js 20) |
-| `3` | the gateway closed over a WebSocket frame longer than it takes (64 KiB) |
+| `3` | the gateway closed over a WebSocket message longer than it takes (64 KiB) |
 | `3500` | the gateway refused the connection token |
 | `3503` | the Realtime was turned off or deleted, or the Organization was suspended |
 | `3504` | the Organization has as many connections as its plan allows |
@@ -222,10 +227,11 @@ realtime.on('serverSubscribed', (match) => {
 |---|---|
 | `0` | `unsubscribe()` |
 | `1` | no subscription token — the access Script refused, the Organization's Script executions ran out, or the caller lost access (see `error`) |
-| `106` | the connection already holds 128 channels, or `data` is over 4 KiB |
+| `106` | the connection already holds 128 channels, server-assigned ones included (`data` over 4 KiB never gets this far: `subscribe()` throws `TOO_LARGE`) |
 | `403` | the channel refused the subscription — `reason` `full` (`maxPresences`), `channel limit` (the Organization's channels with someone in them), `storage limit` / `user storage limit` (a new room — no state kept in the last 24 hours — while the Organization's storage for channel state is full, or after one user, or one network for anonymous connections, opened too many new rooms that day), `no namespace` (no namespace has that prefix), `kicked`, `forbidden`, `suspended` (the Organization is suspended), `disabled` (the Realtime is off or gone), or a custom handler's own reason |
 | `2000` | the server took the connection out of the channel — a kick by the handler or the Space's admin |
 | `2100` | the namespace was deleted, or made again under the same name |
+| `2500` | a channel the server assigned (`serverSubscribed`) could not be put back within 10 seconds after a resync |
 
 A channel that cannot take a join for a moment reports an `error` (`UNAVAILABLE`, `reason`
-`namespace changed` or `busy`) and the SDK subscribes again by itself.
+`namespace changed`, `busy` or `resync`) and the SDK subscribes again by itself.

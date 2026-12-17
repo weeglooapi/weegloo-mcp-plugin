@@ -269,23 +269,27 @@ each problem, when it has:
 At run time each event gets about 20 million instructions (≈ 20 ms) and 100 ms of CPU; one `tick` is
 one event, so all its messages share that. Past either — or on a panic — the event traps: its output
 is dropped and the handler starts over from `init`, with the current members joined again. A failed
-`tick` loses its messages too, and ticks that keep failing pause for 1 to 5 seconds. Keep per-event
-work small, and never `unwrap` what a client sent.
+`tick` also loses its messages and pauses the channel's ticks — 1 second, doubling while it keeps
+failing, at most 5 — with sends answered `BUSY` meanwhile. Keep per-event work small, and never
+`unwrap` what a client sent.
 
 The Organization's connections at once (spine, *Plan caps*, Capacity Packs included) also set budgets
-that every channel of every handler shares, the built-ins included:
+that every channel of every handler shares, the built-ins included. **Each engine node grants its own
+part, and a channel runs on one node** — so one channel never gets more than this:
 
-| | Free | Basic | Pro |
+| Per engine node | Free | Basic | Pro |
 |---|---|---|---|
-| Instructions a second, whole Organization | 5 million | 7 million | 12 million |
-| Handler memory per engine node — each channel reserves its module's declared maximum | 20 MiB | 60 MiB | 100 MiB |
-| `outbound` events, whole Organization (each rounded up to whole KiB) | 30 KiB/s | 30 KiB/s | 50 KiB/s |
+| Instructions a second — a third of the Organization's 5 / 7 / 12 million | ≈ 1.7 million | ≈ 2.3 million | 4 million |
+| Handler memory — each channel reserves its module's declared maximum and a little more | 20 MiB | 60 MiB | 100 MiB |
+| `outbound` events — a third of 30 / 30 / 50 KiB/s, each event rounded up to whole KiB | 10 KiB/s | 10 KiB/s | ≈ 17 KiB/s |
 
 Past the instructions or the memory, sends are answered `BUSY` and joins `UNAVAILABLE` (`busy`); the
 SDK retries both, so an over-budget handler only looks slow — check per-event cost before blaming the
-network. Memory runs out first for a large module: a 16 MiB maximum allows one channel per engine node
-on Free, 2 MiB allows ten — declare the smallest maximum that works. `outbound` events past their
-budget are dropped.
+network. An event is charged after it runs, so one expensive event overdraws its node: on Free a single
+event at the 20-million limit leaves that Organization's channels on the node answering `BUSY` for
+about 11 seconds. Memory runs out first for a large module: a 16 MiB maximum allows one channel per
+engine node on Free, 2 MiB allows nine — declare the smallest maximum that works. `outbound` events
+past their budget are dropped.
 
 ## Register it and attach it
 
@@ -355,4 +359,7 @@ allowed to execute it, `WGL403001`). It runs as the namespace's creator with:
 ```
 
 Events come in batches, so the Script loops over `events`. With no `outbound.script` they are dropped.
-Use it to keep what must last — a result, a match log — in Content (`weegloo-script`).
+Delivery is at most once: a batch the Script fails on — its own error, the Organization's Script
+executions used up, the Script deleted — is dropped, not retried (only an unreachable script service
+is retried), and so is an event whose request alone would pass 256 KiB. Use it to keep a result or a
+match log in Content (`weegloo-script`), with a Script that does not refuse what it is sent.

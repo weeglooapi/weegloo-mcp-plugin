@@ -107,12 +107,17 @@ Authorization: Bearer <a token whose role grants realtime Edit>
 ```
 
 `204` takes those members out of the channel and refuses their joins to it for 10 minutes — the
-longest a subscription token lives, by which time the access Script no longer allows them.
+longest a subscription token lives, by which time the access Script no longer allows them. The member
+sees `unsubscribed` `2000` with the reason `removed by the channel`, and a join during the block
+`unsubscribed` `403`, reason `kicked`.
 
 - `userIds`: at most 100, ServiceUser ids only — a SpaceAccessToken connection cannot be kicked from
-  one channel. `reason`: optional, at most 256 characters.
+  one channel. `reason`: optional, at most 256 characters, and never shown to the member — tell them in
+  the app if they should know why.
 - A channel whose prefix is no namespace of the Realtime is `WGL404001`. A channel can block only so
-  many users at once — past that, `WGL422150`: kick again once earlier blocks have ended.
+  many users at once — past that, `WGL422150`: kick again once earlier blocks have ended. `WGL429010`:
+  the Organization's storage for channel state is full, so the kick could not be saved. `WGL503003`:
+  send the same request again later.
 - It needs **`realtime.Edit`** on a management token — an admin UI signed in with the console login
   (`weegloo-user-login`). A member's own token cannot kick. **Never give a public SpaceAccessToken
   `realtime.Edit`**: anyone holding it could kick anyone.
