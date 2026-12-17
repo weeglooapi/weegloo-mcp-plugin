@@ -101,6 +101,11 @@ cargo build --release --target wasm32-unknown-unknown
 Initial memory equals the maximum on purpose: growing memory is charged for the whole memory after it,
 so growing in small steps eats the per-event budget.
 
+Test before uploading: `cargo test` with the crate's `testing::Simulator` passes each event in as the
+engine does and fails it as the engine would — a panic, or output past the caps in *What the engine
+refuses*. Write the tests in a `#[cfg(test)]` module of `src/lib.rs` (a `cdylib` cannot be linked from
+`tests/`); the handler runs natively there, so instructions and memory go unchecked.
+
 ## Example — server-checked movement
 
 A client sends the point it wants to reach, `{ x, y }`; the handler moves that player at most `maxStep`
@@ -267,10 +272,16 @@ each problem, when it has:
 - SIMD, threads / atomics, GC, exception handling, tail calls, 64-bit or multiple memories.
 
 At run time each event gets about 20 million instructions (≈ 20 ms) and 100 ms of CPU; one `tick` is
-one event, so all its messages share that. Past either — or on a panic — the event traps: its output
-is dropped and the handler starts over from `init`, with the current members joined again. A failed
-`tick` also loses its messages and pauses the channel's ticks — 1 second, doubling while it keeps
-failing, at most 5 — with sends answered `BUSY` meanwhile. Keep per-event work small, and never
+one event, so all its messages share that. One event also gives at most 8,192 outputs, `host::log`
+lines included: among them 2,048 broadcasts to its own channel (a `broadcast_to` with an empty list
+counts) naming 8,192 users in all, and 256 each of `send_to` and `broadcast_to_channel` (a broadcast
+straight to another channel). So a full tick of 1,000 messages leaves each message 2 broadcasts, and a
+`join` or `leave` of 512 members 4 each: put what goes to the same people in one broadcast, and name
+everyone who gets the same data in one `broadcast_to` — an event that sends every member its own copy
+fails once the channel holds more than 2,048. Past any of these — or on a panic — the event traps: its
+output is dropped and the handler starts over from `init`, with the current members joined again. A
+failed `tick` also loses its messages and pauses the channel's ticks — 1 second, doubling while it
+keeps failing, at most 5 — with sends answered `BUSY` meanwhile. Keep per-event work small, and never
 `unwrap` what a client sent.
 
 The Organization's connections at once (spine, *Plan caps*, Capacity Packs included) also set budgets
@@ -280,16 +291,23 @@ part, and a channel runs on one node** — so one channel never gets more than t
 | Per engine node | Free | Basic | Pro |
 |---|---|---|---|
 | Instructions a second — a third of the Organization's 5 / 7 / 12 million | ≈ 1.7 million | ≈ 2.3 million | 4 million |
+| Publications a second — 300 per connection, the whole of it on every node | 3,000 | 9,000 | 15,000 |
 | Handler memory — each channel reserves its module's declared maximum and a little more | 20 MiB | 60 MiB | 100 MiB |
 | `outbound` events — a third of 30 / 30 / 50 KiB/s, each event rounded up to whole KiB | 10 KiB/s | 10 KiB/s | ≈ 17 KiB/s |
 
-Past the instructions or the memory, sends are answered `BUSY` and joins `UNAVAILABLE` (`busy`); the
-SDK retries both, so an over-budget handler only looks slow — check per-event cost before blaming the
-network. An event is charged after it runs, so one expensive event overdraws its node: on Free a single
-event at the 20-million limit leaves that Organization's channels on the node answering `BUSY` for
-about 11 seconds. Memory runs out first for a large module: a 16 MiB maximum allows one channel per
-engine node on Free, 2 MiB allows nine — declare the smallest maximum that works. `outbound` events
-past their budget are dropped.
+Past the instructions, the publications or the memory, sends are answered `BUSY` and joins
+`UNAVAILABLE` (`busy`); the SDK retries both, so an over-budget handler only looks slow — check
+per-event cost before blaming the network. An event is charged after it runs, so one expensive event
+overdraws its node: on Free a single event at the 20-million limit leaves that Organization's channels
+on the node answering `BUSY` for about 11 seconds. Memory runs out first for a large module: a 16 MiB
+maximum allows one channel per engine node on Free, 2 MiB allows nine — declare the smallest maximum
+that works. `outbound` events past their budget are dropped.
+
+A publication is each broadcast to the channel and each `broadcast_to_channel`; in a `tick`, broadcasts
+in a row to the same people are packed into one, up to 16 KiB. The built-ins alone stay under this
+budget. A handler passes it by fanning each message out: a `broadcast_to` per member on every message
+costs N² × r a second for N members each sending r — 30 members at 20 a second make 18,000, twice
+Basic's. Give everyone one broadcast, or send each member's own copy once per tick.
 
 ## Register it and attach it
 
