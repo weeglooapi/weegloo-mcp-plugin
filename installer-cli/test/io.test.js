@@ -153,13 +153,70 @@ test('removeSkillDirs: takes the whole nested tree, and only the ids it was give
 // check), so a machine that first launched it a year ago keeps running that year-old version.
 // The installer writes `@latest`, and installs/updates migrate the bare entries older installs left.
 
+/** A standard Windows Node.js install, injected so the win32 cases do not depend on the host. */
+const WIN_NODE = 'C:\\Program Files\\nodejs\\node.exe';
+const hasWinNpx = (p) => p === 'C:\\Program Files\\nodejs\\npx.cmd';
+const PLAIN_WIN_ARGS = ['/c', 'npx', '-y', 'weegloo-upload@latest'];
+
 test('uploadServerCommand: every platform launches weegloo-upload@latest, never the bare name', () => {
   assert.equal(UPLOAD_PACKAGE_SPEC, 'weegloo-upload@latest');
-  for (const platform of ['win32', 'darwin', 'linux']) {
-    const { args } = uploadServerCommand({ platform });
-    assert.equal(args.at(-1), 'weegloo-upload@latest', platform);
-    assert.ok(!args.includes('weegloo-upload'), platform);
+  const launches = {
+    darwin: uploadServerCommand({ platform: 'darwin' }),
+    linux: uploadServerCommand({ platform: 'linux' }),
+    'win32 (node fallback)': uploadServerCommand({ platform: 'win32', execPath: WIN_NODE, exists: hasWinNpx }),
+    'win32 (plain)': uploadServerCommand({ platform: 'win32', execPath: WIN_NODE, exists: () => false }),
+  };
+  for (const [label, { args }] of Object.entries(launches)) {
+    // the tag ends the launch, as its own arg or as the tail of the Windows cmd line
+    assert.match(args.at(-1), /(^|\s)weegloo-upload@latest$/, label);
+    assert.ok(!args.some((arg) => /(^|\s)weegloo-upload$/.test(arg)), label);
   }
+});
+
+// ── Windows: Node.js installed after the MCP client started ─────────────────
+// A client hands the server the PATH IT started with, and Windows never refreshes a running
+// process's environment. An agent that installs Node.js and then runs the installer in the same
+// session leaves the client with no node on PATH: a bare `cmd /c npx` fails ("'npx' is not
+// recognized") until the client restarts, and an absolute npx.cmd is no cure (the package's
+// `.bin` shim looks `node` up on PATH). The launch line appends the installer's node dir instead.
+
+test('uploadServerCommand (win32): appends the installer node dir to the client PATH, never replaces it', () => {
+  const { command, args, env } = uploadServerCommand({ platform: 'win32', execPath: WIN_NODE, exists: hasWinNpx });
+  assert.equal(command, 'cmd');
+  assert.deepEqual(args, [
+    '/v:on',
+    '/d',
+    '/s',
+    '/c',
+    'set PATH=!PATH!;C:\\Program Files\\nodejs&& npx -y weegloo-upload@latest',
+  ]);
+  // client PATH first, read with delayed expansion: `%PATH%` is expanded before cmd parses
+  // operators, so a PATH folder like `R&D` would split the line for clients that work today
+  assert.ok(args.at(-1).startsWith('set PATH=!PATH!;'));
+  assert.ok(!args.at(-1).includes('%PATH%'));
+  // no env.PATH: it would REPLACE the client PATH and pin every install to this node
+  assert.deepEqual(env, {});
+});
+
+test('uploadServerCommand (win32): injectPath does not apply — the launch line already carries the fallback', () => {
+  const base = { platform: 'win32', execPath: WIN_NODE, exists: hasWinNpx };
+  assert.deepEqual(uploadServerCommand({ ...base, injectPath: true }), uploadServerCommand(base));
+});
+
+test('uploadServerCommand (win32): keeps the plain `cmd /c npx` launch when the node dir cannot be baked in', () => {
+  // no npx.cmd next to the node that ran the installer (another runtime, an unusual layout)
+  assert.deepEqual(uploadServerCommand({ platform: 'win32', execPath: WIN_NODE, exists: () => false }).args, PLAIN_WIN_ARGS);
+  // a node dir holding a character cmd would interpret inside the line
+  for (const dir of ['C:\\R&D\\nodejs', 'C:\\Users\\a!b\\nodejs', 'C:\\50%\\nodejs', 'C:\\x^y\\nodejs', 'C:\\a;b\\nodejs']) {
+    const { args } = uploadServerCommand({ platform: 'win32', execPath: `${dir}\\node.exe`, exists: () => true });
+    assert.deepEqual(args, PLAIN_WIN_ARGS, dir);
+  }
+});
+
+test('uploadServerCommand (win32): a node dir with spaces or parentheses is baked in as-is', () => {
+  const x86 = 'C:\\Program Files (x86)\\nodejs';
+  const { args } = uploadServerCommand({ platform: 'win32', execPath: `${x86}\\node.exe`, exists: () => true });
+  assert.equal(args.at(-1), `set PATH=!PATH!;${x86}&& npx -y weegloo-upload@latest`);
 });
 
 test('pinUploadServerToLatest (json): bare arg → @latest, every other server and key kept', () => {

@@ -81,7 +81,28 @@ PATH = "/Users/you/.nvm/versions/node/v18.20.8/bin:/usr/bin:/bin"
 UPLOAD_API_URL = "https://upload.weegloo.com/v1"
 ```
 
-`PATH` (rather than an absolute `command`) is sufficient on its own — it covers both locating `npx` and npx's `#!/usr/bin/env node` shebang. Because the path embeds the node version, **re-run the installer after a node upgrade**. `--host` has no effect on Windows (there `cmd /c npx` already resolves node next to `npx.cmd`) and only applies to `--agent claude`/`codex` (Xcode Intelligence hosts only those).
+`PATH` (rather than an absolute `command`) is sufficient on its own — it covers both locating `npx` and npx's `#!/usr/bin/env node` shebang. Because the path embeds the node version, **re-run the installer after a node upgrade**. `--host` has no effect on Windows (the Windows launch line already carries a node fallback — see [Windows: Node.js installed after the agent started](#windows-nodejs-installed-after-the-agent-started)) and only applies to `--agent claude`/`codex` (Xcode Intelligence hosts only those).
+
+### Windows: Node.js installed after the agent started
+
+An MCP client hands its servers the `PATH` **it** started with, and Windows never refreshes a running process's environment. So when Node.js is installed after the client started — typically an agent that installs Node.js and then runs this installer in the same session — a bare `cmd /c npx` cannot find `npx`, and `weegloo-upload` fails to connect until the client is restarted from a fresh environment (a new session in the same app, or the CLI restarted in the same terminal, is not enough). Registering an absolute `npx.cmd` does not help: npx runs the package through its `.bin` shim, which looks `node` up on `PATH`.
+
+The Windows launch therefore appends the directory of the node that ran the installer to the client's `PATH`:
+
+```json
+"weegloo-upload": {
+  "command": "cmd",
+  "args": ["/v:on", "/d", "/s", "/c", "set PATH=!PATH!;C:\\Program Files\\nodejs&& npx -y weegloo-upload@latest"],
+  "env": { "UPLOAD_API_URL": "https://upload.weegloo.com/v1" }
+}
+```
+
+- **Appended, not replaced** — the client's own `PATH` is searched first, so a client that already finds node runs exactly what it ran before; the baked-in directory is only a fallback.
+- **`!PATH!` with `/v:on`, not `%PATH%`** — `%PATH%` is expanded before cmd parses `&`, so a `PATH` folder such as `R&D` would split the line; delayed expansion happens after parsing.
+- **Nothing accumulates** — `set` changes only that cmd process and its children: every launch starts again from the client's `PATH`, and the persisted (registry) `PATH` is never touched.
+- `/d` skips registry AutoRun commands (their output would corrupt the stdio stream); `/s` strips exactly the outer quotes the client adds.
+
+If the installer's node directory contains a character cmd would interpret (`% ! ^ & | < > " ;`) or has no `npx.cmd` next to `node.exe`, the plain `cmd /c npx -y weegloo-upload@latest` is written instead. `--update` does not rewrite existing entries; reinstall to switch one.
 
 ### Overriding the ref (branch / tag)
 

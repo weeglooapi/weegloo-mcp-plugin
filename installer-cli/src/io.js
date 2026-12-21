@@ -198,6 +198,13 @@ const BARE_UPLOAD_SPEC = 'weegloo-upload';
 const UPLOAD_TOML_SECTION = 'mcp_servers.weegloo-upload';
 
 /**
+ * Characters that would change how cmd reads the Windows launch line if they sat in the node
+ * directory baked into it: `%` / `!` (variable expansion), `^ & | < >` (escape and operators),
+ * `"` (quoting) and `;` (it would split the directory into two PATH entries).
+ */
+const CMD_UNSAFE_DIR = /[%!^&|<>";]/;
+
+/**
  * stdio launch command for the local `weegloo-upload` MCP server.
  *
  * With `injectPath` (set when the target runs inside a GUI host such as Xcode
@@ -210,23 +217,56 @@ const UPLOAD_TOML_SECTION = 'mcp_servers.weegloo-upload';
  * agents don't need it, so it is omitted unless `injectPath` is set. Note the PATH
  * embeds this node's version dir — re-run the installer after a node upgrade.
  *
- * On Windows, `npx` resolves to `npx.cmd`, which an MCP client that spawns the
- * process without a shell cannot execute directly — it fails with ENOENT. Routing
- * it through `cmd /c` runs the shim via the command interpreter, and `npx.cmd`
- * locates node.exe next to itself, so no PATH injection is needed there.
+ * On Windows the server is launched through `cmd`: `npx` is the `npx.cmd` shim, which an MCP
+ * client that spawns without a shell cannot execute directly (ENOENT). The client hands the
+ * server the PATH the CLIENT started with, and Windows never refreshes a running process's
+ * environment — so when Node.js was installed after the client started (an agent that installs
+ * Node.js and then runs this installer in the same session), a bare `cmd /c npx` fails with
+ * "'npx' is not recognized" until the client is restarted from a fresh environment (a new
+ * session inside the same app, or the CLI restarted in the same terminal, is not enough).
+ * An absolute `npx.cmd` path does not fix it: npx runs the package through its
+ * `.bin\weegloo-upload.cmd` shim, which looks `node` up on PATH ("'node' is not recognized").
+ * So the launch line APPENDS the directory of the node running this installer to the PATH:
+ *
+ *   cmd /v:on /d /s /c "set PATH=!PATH!;<node dir>&& npx -y weegloo-upload@latest"
+ *
+ * - Appended, never replaced: the client's own PATH is searched first, so a client that already
+ *   finds node runs exactly what it ran before, and the node dir is only a fallback (a fallback
+ *   dir that later disappears is simply skipped).
+ * - `!PATH!` under `/v:on` (delayed expansion), never `%PATH%`: `%PATH%` is expanded BEFORE cmd
+ *   parses operators, so one PATH folder such as `R&D` would split the line and break clients
+ *   that work today; delayed expansion runs after parsing.
+ * - `/d` skips registry AutoRun commands, whose output would land in the stdio JSON-RPC stream;
+ *   `/s` makes cmd strip exactly the outer quotes the client wraps around the line.
+ * - Nothing accumulates: `set` changes only this cmd process and its children, so every launch
+ *   starts again from the client's PATH, and the persisted (registry) PATH is never touched.
+ *
+ * A node dir holding a cmd metacharacter (CMD_UNSAFE_DIR), or one without `npx.cmd` next to
+ * node (e.g. the installer was run by another runtime), keeps the plain `cmd /c npx` launch.
+ * `injectPath` does not apply on Windows: the fallback above already covers what it is for.
  *
  * The package is launched as UPLOAD_PACKAGE_SPEC (`@latest`), never the bare name — see above.
  *
- * @param {{ injectPath?: boolean, execPath?: string, platform?: NodeJS.Platform }} [opts] injectable for tests
+ * @param {{ injectPath?: boolean, execPath?: string, platform?: NodeJS.Platform, exists?: (p: string) => boolean }} [opts] injectable for tests
  * @returns {{ command: string, args: string[], env: Record<string, string> }}
  */
 export function uploadServerCommand({
   injectPath = false,
   execPath = process.execPath,
   platform = process.platform,
+  exists = existsSync,
 } = {}) {
   if (platform === 'win32') {
-    return { command: 'cmd', args: ['/c', 'npx', '-y', UPLOAD_PACKAGE_SPEC], env: {} };
+    // path.win32 explicitly: the target is Windows even when a test simulates it on POSIX.
+    const nodeDir = path.win32.dirname(execPath);
+    if (CMD_UNSAFE_DIR.test(nodeDir) || !exists(path.win32.join(nodeDir, 'npx.cmd'))) {
+      return { command: 'cmd', args: ['/c', 'npx', '-y', UPLOAD_PACKAGE_SPEC], env: {} };
+    }
+    return {
+      command: 'cmd',
+      args: ['/v:on', '/d', '/s', '/c', `set PATH=!PATH!;${nodeDir}&& npx -y ${UPLOAD_PACKAGE_SPEC}`],
+      env: {},
+    };
   }
 
   const env = {};
