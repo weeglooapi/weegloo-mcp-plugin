@@ -78,7 +78,9 @@ Finished means every capability the frontend implies is **wired and live**, not 
    - **b. Which Weegloo resources does each feature imply?** A Google sign-in button + a personal
      "history" list → ServiceLogin + ServiceUser + a per-user-scoped ContentType; a "generate image
      from a prompt" flow calling a third-party API → a **Script** (`Http` + Media ingest / Content
-     write-back) + a job/result ContentType; an image grid → Media + delivery.
+     write-back) + a job/result ContentType; an image grid → Media + delivery; a game's or 3D
+     scene's models, textures and audio → Media + an asset ContentType that lists them, read by the
+     page at run time — never files in the hosting ZIP (`weegloo-frontend`).
    - **c. Design each ContentType FROM the UI, not from a guess.** Each form control → a field; a
      fixed set of choices (a ratio/size selector, status chips, a category dropdown) → an
      allowed-values validation whose options **exactly match the UI's**; required inputs → required

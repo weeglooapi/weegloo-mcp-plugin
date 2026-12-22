@@ -1,6 +1,6 @@
 ---
 name: weegloo-frontend
-description: The FRONTEND code itself — the page or app, not the deploy (`weegloo-web-hosting`) or the capability routing (`weegloo-platform-integration`). Web: asset links must be ROOT-ABSOLUTE (a relative `app.js` returns HTML under the SPA fallback on a nested route — `Unexpected token '<'`, unstyled page), flicker-free `pushState` navigation, the Google Maps embed key (never ask for one), user-supplied images only. Native app → the deep-link branch. Use when writing HTML/CSS/JS or app screens, or when a page works at `/` but breaks on refresh. 프론트엔드, 화면 개발, 웹사이트 만들기, 새로고침하면 깨짐, 스타일 안 먹힘, 앱 화면.
+description: The FRONTEND code itself — the page or app, not the deploy (`weegloo-web-hosting`) or the capability routing (`weegloo-platform-integration`). Web: asset links must be ROOT-ABSOLUTE (a relative `app.js` returns HTML under the SPA fallback on a nested route — `Unexpected token '<'`, unstyled page), flicker-free `pushState` navigation, the Google Maps embed key (never ask for one), user-supplied images only. Native app → the deep-link branch. Use when writing HTML/CSS/JS or app screens, or when a page works at `/` but breaks on refresh. 프론트엔드, 화면 개발, 웹사이트 만들기, 새로고침하면 깨짐, 스타일 안 먹힘, 앱 화면, 게임 에셋.
 ---
 
 # Weegloo frontend (the page or app code itself)
@@ -135,6 +135,42 @@ bundle (`weegloo-market-app`).
 
 ---
 
+## Web 5 — the files the page loads are Media, not entries in the ZIP
+
+**Rule: the ZIP holds the page; the files the page loads are Media.** 3D models, textures, audio,
+sprite sheets, video, level data — what a game or a media-heavy page loads after it starts — are each
+registered as a **Media**, a **Content** records them (a key the code asks for + a `Refer → Media`),
+and the page reads that Content to get the Media URL. Web 3's images already travel this way; this is
+the same path for every other file. The ZIP keeps the page itself: HTML, JS, CSS, the favicon, a few
+small UI images.
+
+Two reasons, and either one is enough:
+
+- **The ZIP is capped — 300 entries and 50 MB, whatever the plan** (`weegloo-web-hosting`). A build
+  with its assets inside deploys while there are few of them; one more texture pack and the whole
+  deploy is refused. Media is counted and sized by the plan instead: thousands of files, each as
+  large as the plan's upload limit allows.
+- **An asset in the ZIP changes only through a redeploy** — a rebuild, a re-upload and a CDN purge of
+  the whole site for one swapped texture, by someone who can build it, and only once the user asks
+  for a redeploy. **A Media is replaced in the Weegloo Console:** a person uploads another file into
+  the same Media, its `sys.id` stays, the Content still points at it, and the page shows the new file
+  on its next load. No build, no deploy, no code change.
+
+**So decide by what the file is, not only by how many there are.** Art, sound, a level — anything
+someone will want to swap, tune or add to later — is a Media even when the set is small today. A
+handful of small files that only ever change together with the code may stay in the ZIP.
+
+**Never paste a Media URL into the code.** It carries the Media's version: replace the file and the
+URL changes, and the old one is deleted. Reading it through the Content at run time is what makes the
+Console swap reach the page.
+
+**Read `references/media-assets.md` before writing the loader** of a game, a 3D scene, or any page
+with more than a handful of such files: the asset ContentType, the upload order, the two reads that
+become a `key → URL` map, replacing a file, and the traps (a multi-file `.gltf`, cross-origin
+textures, what cannot leave the ZIP).
+
+---
+
 ## Where the rest lives
 
 - **`references/web.md`** — read it **before reporting a web build finished**: the per-framework
@@ -143,6 +179,9 @@ bundle (`weegloo-market-app`).
 - **`references/maps-embed.md`** — every mode's parameters, `language`/`region` localization, a
   branch list or store locator, an address sourced from a ContentType, responsive sizing, and a map
   that renders an error. (Read-time: Web 3 above.)
+- **`references/media-assets.md`** — a game's or media-heavy page's models, textures and audio as
+  Media behind an asset Content: the model, the upload order, the loader's two reads, replacing a
+  file in the Console, and the traps. (Read-time: Web 5 above.)
 - **`references/app.md`** — the **native Android / iOS** target instead of a web page.
 
 ## Related

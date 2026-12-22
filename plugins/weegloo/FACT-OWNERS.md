@@ -87,6 +87,7 @@ git worktrees.
   - `rules/weegloo-global-rules.mdc`
   - `rules/weegloo-minimal-load.mdc`
   - `skills/weegloo-api-query-optimization/SKILL.md`
+  - `skills/weegloo-frontend/references/media-assets.md`
 - **why**: Its absence returns an empty list rather than an error, which the agent reports to the user as "no results". Three sites state it; they must not diverge on whether the header is optional.
 
 ### script-advanced-flag
@@ -135,6 +136,7 @@ git worktrees.
   - `rules/weegloo-global-rules.mdc`
   - `skills/weegloo-cma-json-patch/SKILL.md`
   - `skills/weegloo-create-content-type/SKILL.md`
+  - `skills/weegloo-frontend/references/media-assets.md`
   - `skills/weegloo-realtime/SKILL.md`
   - `skills/weegloo-scheduler/SKILL.md`
   - `skills/weegloo-script/SKILL.md`
@@ -209,6 +211,7 @@ git worktrees.
   - `rules/weegloo-default-locale.mdc`
   - `skills/weegloo-api-query-optimization/references/master-detail-and-media.md`
   - `skills/weegloo-default-locale/SKILL.md`
+  - `skills/weegloo-frontend/references/media-assets.md`
 - **forbidden**: `file URL from[^\n]{0,40}fields\.file\.\{locale\}` — the phrasing that was there: present in 1 file(s) at `c6397c1`, 0 after the fix. `tests/fact-owners-control.mjs` re-checks that it still fires on that commit — a pattern matching nothing passes the suite exactly like a correct one.
 - **why**: Stated without its plane in the one file that owns the Refer→Media→URL pattern, it yields `undefined` on delivery — the page ships a broken img src and `undefined/style3` thumbnails, and the same file points onward at the Media lifecycle, which is the wrong trail.
 
@@ -300,6 +303,7 @@ git worktrees.
   - `rules/weegloo-api-endpoints.mdc`
   - `skills/weegloo-api-query-optimization/SKILL.md`
   - `skills/weegloo-create-content-type/SKILL.md`
+  - `skills/weegloo-frontend/references/media-assets.md`
   - `skills/weegloo-list-pagination/SKILL.md`
   - `skills/weegloo-script/SKILL.md`
   - `skills/weegloo-upload-api/SKILL.md`
@@ -315,3 +319,16 @@ git worktrees.
   - `skills/weegloo-script/SKILL.md`
 - **forbidden**: `arrives with every secret value set to` — the claim that a Script installed from a MarketApp arrives with `******` secrets to fill in by hand. `ScriptPacker` turns every secret into a required install input and `BundleParameterResolver` refuses an install that leaves one unresolved, so the installed Script holds the installer's value. Present in 1 file(s) at `d658092`, 0 after the fix.
 - **why**: The Script skill said the opposite of the server, and both copies read plausibly — the agent obeys whichever it loaded: one makes a secret the installer's own input at install, the other a slot to patch by hand afterwards. The verdict lives in `weegloo-market-app`; the Script skill's line is a pointer that agrees with it. No canary: the restatement is a pointer, not a copy.
+
+### bulk-assets-in-media
+
+- **fact**: The files a game or a media-heavy page loads — models, textures, audio, sprite sheets, video — are each a Media recorded by a Content the page reads at run time, not entries in the WebHosting ZIP. Two reasons carry it, and either is enough: the ZIP's caps (300 entries, 50 MB, not plan-driven), and that an asset in the ZIP changes only through a redeploy while a Media is replaced in the Console with its `sys.id` kept.
+- **owner**: `skills/weegloo-frontend/SKILL.md`
+- **canary**: `the ZIP holds the page; the files the page loads are Media`
+- **mentions**: `textures`
+  - `skills/weegloo-frontend/SKILL.md`
+  - `skills/weegloo-frontend/references/media-assets.md`
+  - `skills/weegloo-platform-integration/SKILL.md`
+  - `skills/weegloo-realtime/SKILL.md`
+  - `skills/weegloo-web-hosting/SKILL.md`
+- **why**: Agents building a game on Realtime packed its assets into the hosting ZIP: it deploys while the set is small, then a cap refuses the whole deploy, and until then every changed texture costs a redeploy and a CDN purge. The agent meets the question in three different skills — designing the game (`weegloo-realtime`), planning resources (the router) and hitting the cap (`weegloo-web-hosting`) — so each carries a one-line verdict that agrees with the owner; the reference is the owner's own detail. The numbers were read from the server: `max-unzip-entries=300` in the production worker config, `web-hosting.max-file-size=50MB`, and `MediaObjectKey`, whose path holds the Media version — which is why a pasted Media URL dies on the first replacement. A pointer that names only the cap, or only the Console swap, has drifted: the size-only reading keeps small asset sets in the ZIP and loses the maintenance reason. No `forbidden` row: no wrong phrasing has been observed in the corpus yet, and an unwatched pattern scores exactly like a deleted one.

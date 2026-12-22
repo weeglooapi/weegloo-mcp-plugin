@@ -48,6 +48,12 @@ channel, a **role granting `realtime.Execute`** to the identity that connects, a
 3. **The only client is JavaScript** — `weegloo-realtime`, for the browser and Node.js. There is no
    Android / iOS SDK and none for a game engine (Unity, Unreal, Godot): a game runs as a web page
    (canvas / WebGL). Say so before designing a native or engine-built client.
+4. **It carries messages, not files — and a game's files do not go in the hosting ZIP either.**
+   Models, textures, audio and sprite sheets are each a **Media**, a **Content** records them, and
+   the page reads the Media URLs through that Content. Packed into the WebHosting ZIP they meet its
+   caps (300 entries, 50 MB) and every changed file is a redeploy; as Media, a person replaces a file
+   in the Weegloo Console and the game shows it with no deploy. Build it as `weegloo-frontend` says
+   (*Web 5*).
 
 ## Who can connect — check this first
 
@@ -395,4 +401,5 @@ and how to take a member out of a room at once (`channel-kicks`).
 - `weegloo-space-access-token` — the anonymous token and its Execute-only role.
 - `weegloo-space-role` — the `realtime` map and the `self` filter.
 - `weegloo-script` — writing the `Token` access Script.
+- `weegloo-frontend` — the game page itself, and its models, textures and audio as Media (*Web 5*).
 - `weegloo-resource-deletion` — teardown order.

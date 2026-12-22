@@ -32,7 +32,9 @@ description: Use before any deploy to Weegloo WebHosting. Static-only (max 300 f
 1. **Static hosting only (on Weegloo).** Weegloo serves **pre-built** files from your ZIP (HTML, JS, CSS, images, etc.). **SSR, server runtimes, and per-request server logic are not supported on Weegloo WebHosting.** Use **static export** builds (e.g. Next `output: 'export'`) or other generators that output a flat/static site for the ZIP you upload.
 2. **Weegloo REST from the browser.** With no app server on Weegloo, **Weegloo APIs (e.g. CDA)** used by the live site must be invoked from the **client**: **`fetch`, XHR, or other browser AJAX** to the REST base URL-not from SSR or a backend running on the WebHosting origin. (CI scripts, MCP, and CMA from dev machines are unrelated.)
 3. **File count cap: 300 (production).** After unzip, the deployment **must not contain more than 300 archive entries** — directories are counted too, not just files. This is the production limit; the code default is **100**, so a build kept **≤ 100** is always safe on any environment. Heavy toolchains can emit many chunk files; if the export approaches the cap, consolidate or reconfigure the build before zipping.
-4. **Fonts:** Prefer **web fonts** (e.g. Google Fonts or another link/CSS CDN). Bundling many self-hosted `.woff2` files **burns the file limit** quickly; keep self-hosted font files minimal if used at all.
+4. **ZIP size cap: 50 MB.** A larger upload is refused when the WebHosting is created or updated (`WGL422032`), whatever the plan.
+5. **Fonts:** Prefer **web fonts** (e.g. Google Fonts or another link/CSS CDN). Bundling many self-hosted `.woff2` files **burns the file limit** quickly; keep self-hosted font files minimal if used at all.
+6. **Bulk assets are not part of the ZIP.** 3D models, textures, audio, sprite sheets, video — the files a game or a media-heavy page loads — are each a **Media**, recorded in a **Content** the page reads for their URLs (`weegloo-frontend`, *Web 5*). Do not meet either cap by squeezing them into fewer or smaller files: inside the ZIP every changed asset is also a redeploy and a CDN purge, while a Media is replaced in the Weegloo Console with no deploy.
 
 ---
 
@@ -83,7 +85,7 @@ answered and the URL is the bug. Full procedure: `weegloo-frontend`'s `reference
 
 3. **Build** the web project with `index.html` at the **export root** (`out/` for Next `output: 'export'`).
 
-4. **Verify** the export tree stays within the file-count cap (see platform limits — 300 in production, 100 by default/in dev; keeping it **≤ 100** is always safe). Then **compress** the build output into a ZIP. **`index.html` at ZIP root.**
+4. **Verify** the export tree stays within the file-count cap (see platform limits — 300 in production, 100 by default/in dev; keeping it **≤ 100** is always safe). Then **compress** the build output into a ZIP — **50 MB at most**, **`index.html` at ZIP root.** If a game's or a media-heavy page's assets are what pushes it past either cap, they move to Media (platform limits #6); do not trim them.
 
 5. **CreateUpload** (MCP) with the ZIP — pass **both** `spaceId` **and** the absolute `filePath`.
    Omitting `spaceId` comes back as a **`403` permission error**, not a missing-parameter error; it
