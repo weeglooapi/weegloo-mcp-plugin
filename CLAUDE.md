@@ -199,10 +199,10 @@ description: <트리거 문장> … 권한, 역할, 접근 제어, 관리자 권
 
   | rule | cap | | rule | cap |
   |---|---|---|---|---|
-  | `weegloo-global-rules` | 28,500 | | `weegloo-terms-consent` | 6,800 |
+  | `weegloo-global-rules` | 28,850 | | `weegloo-terms-consent` | 6,800 |
   | `weegloo-api-endpoints` | 17,800 | | `weegloo-minimal-load` | 6,300 |
   | `weegloo-resource-deletion` | 4,150 | | `weegloo-version` | 3,600 |
-  | `weegloo-web-hosting-rules` | 3,300 | | `weegloo-default-locale` | 3,200 |
+  | `weegloo-web-hosting-rules` | 3,300 | | `weegloo-default-locale` | 3,600 |
   | `weegloo-media-lifecycle` | 3,000 | | | |
 
   캡을 **올리는 것은 허용된다** — 그것은 결정이고, 결정은 diff에 보여야 한다.

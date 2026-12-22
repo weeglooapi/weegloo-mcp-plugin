@@ -332,3 +332,17 @@ git worktrees.
   - `skills/weegloo-realtime/SKILL.md`
   - `skills/weegloo-web-hosting/SKILL.md`
 - **why**: Agents building a game on Realtime packed its assets into the hosting ZIP: it deploys while the set is small, then a cap refuses the whole deploy, and until then every changed texture costs a redeploy and a CDN purge. The agent meets the question in three different skills — designing the game (`weegloo-realtime`), planning resources (the router) and hitting the cap (`weegloo-web-hosting`) — so each carries a one-line verdict that agrees with the owner; the reference is the owner's own detail. The numbers were read from the server: `max-unzip-entries=300` in the production worker config, `web-hosting.max-file-size=50MB`, and `MediaObjectKey`, whose path holds the Media version — which is why a pasted Media URL dies on the first replacement. A pointer that names only the cap, or only the Console swap, has drifted: the size-only reading keeps small asset sets in the ZIP and loses the maintenance reason. No `forbidden` row: no wrong phrasing has been observed in the corpus yet, and an unwatched pattern scores exactly like a deleted one.
+
+### sample-images-vs-product-art
+
+- **fact**: The *never generate one* ban covers sample-content images only — a product shot, thumbnail, gallery, avatar, hero or logo standing in for content the site's owner will supply and change. Art the product itself is made of (a game's characters, sprites, tiles, backgrounds) is not filler: the agent may make it, and registers what it made as Media like any supplied file.
+- **owner**: `skills/weegloo-frontend/SKILL.md`
+- **canary**: `These files may be ones you make`
+- **mentions**: `[Ss]ample-content image|the art you made for this product`
+  - `rules/weegloo-global-rules.mdc`
+  - `skills/weegloo-frontend/SKILL.md`
+  - `skills/weegloo-frontend/references/media-assets.md`
+  - `skills/weegloo-frontend/references/web.md`
+  - `skills/weegloo-platform-integration/SKILL.md`
+- **forbidden**: `\*\*Images: (use the user's files; )?never generate one|verdict is \*never generate one\*|never generate an image\b` — the ban stated with no scope, as a rule about every image. The new wording keeps the words *never generate one* and names what they cover, so the pattern is anchored on the unscoped openers. Present in 4 file(s) at `2d1f03f`, 0 after the fix.
+- **why**: The ban was written for a website's sample data and worded as a rule about images. An agent asked for art that is the product read it as written, declined to draw, and reported that the rules forbid image generation; the repair made in that session deleted the ban from the installed copy outright, which would have let a shop's sample catalogue be filled with drawn product photos. Both readings are wrong and both read plausibly, so the scope has to travel with the ban in every file that states it: the always-loaded rule carries the verdict for both sides, `weegloo-frontend` owns the test for telling them apart (*Web 3*) and the permission (*Web 5*), and the router row and the two references agree with it in a line.

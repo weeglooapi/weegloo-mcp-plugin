@@ -130,8 +130,8 @@ Finished means every capability the frontend implies is **wired and live**, not 
 ## Capability → skill table
 
 The always-loaded `weegloo-*` rules already carry the standing policies (never ask which PG/MoR,
-which SMTP vendor, or for a Maps/Kakao key; never generate an image). These rows carry the **routing
-target plus what those rules do not say**.
+which SMTP vendor, or for a Maps/Kakao key; never generate a sample-content image). These rows carry
+the **routing target plus what those rules do not say**.
 
 | Need (plain language) | → Concrete skill(s), and the gate that goes with it |
 |---|---|
@@ -148,7 +148,7 @@ target plus what those rules do not say**.
 | File Upload (a product feature) | `weegloo-upload-api` — the app's own code calls the Upload REST API, then creates the Media (or WebHosting) from the returned Upload id, on the plane matching the caller's identity (**CMA** Media for a Weegloo User, **ACMA** Media for a Service User). |
 | File Download | `weegloo-cda-publish` (published Media delivered via CDA/ACDA) |
 | PDF watermark (a buyer's email / order id or `CONFIDENTIAL` stamped on a delivered PDF) | `weegloo-script` — a Media ingest with `transformations: [{ "type": "PdfWatermark", "text": … }]` makes the stamped copy a new Media, server-side. **Never stamp in the browser** (pdf-lib etc.): the unstamped original has already reached the client. |
-| Images for the UI (hero, thumbnail, gallery, avatar, logo, product shot) | `weegloo-frontend` — **use the user's files; never generate, draw or download filler.** None available ⇒ keep the `Refer → Media` field wired but empty, let the frontend draw its own CSS/SVG placeholder, and disclose it in one red line. |
+| Sample-content images (product shot, thumbnail, gallery, avatar, hero, logo) | `weegloo-frontend` — **use the user's files; never generate, draw or download filler.** None available ⇒ keep the `Refer → Media` field wired but empty, let the frontend draw its own CSS/SVG placeholder, and disclose it in one red line. **Not a game's own art** (characters, sprites, backgrounds): that is the product, and you may make it — `weegloo-frontend`, *Web 5*. |
 | Frontend code itself (the page or app: HTML/CSS/JS, an SPA, a framework build, app screens) | `weegloo-frontend`. **Asset links are root-absolute (`/app.js`)** — a relative one comes back as HTML under the SPA fallback on any nested route (`Unexpected token '<'`, unstyled page) while working perfectly at `/`. Also flicker-free `pushState` navigation, images, the Maps key. Deploying that output is `weegloo-web-hosting`, a different step. |
 | Web Hosting (deploy a website / static site) | `weegloo-web-hosting` (+ `weegloo-upload-api` for the build-ZIP upload; + `weegloo-delivery-access-token` if the site reads published content from CDA) |
 | Public Sharing (anyone can read) | `weegloo-delivery-access-token` + `weegloo-cda-publish` |

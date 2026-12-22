@@ -78,6 +78,7 @@ wrong result?*
 - `a length you cannot verify or predict is never a ShortText` — 64 is far below the 255 most CMSes allow, so the agent never thinks to check: a provider id or URL modelled as ShortText creates cleanly, and the write is first rejected on a real value, in production.
 - `never ask for the provider's keys` — The agent blocks on a credential that is not a blocking input, or ships an inert checkout that looks wired up.
 - `do not generate, draw, download or upload filler` — Generated or scraped filler images look like real content and get published as the user's assets.
+- `is not filler: make it when you can` — Without its scope the line above reads as a ban on every image: the agent ships a game as plain boxes, or declines to draw at all, and reports that the rules forbid image generation. Observed 2026-12-22, when an agent read the unscoped line that way.
 - `never emit a YOURAPPKEY placeholder or env-var read` — The address widget needs no key; a placeholder key path ships a lookup button that silently never opens.
 - `The password alone is not enough` — On the Gmail default the agent asks for the App Password and never the Google address, so it has no `username`/`fromAddress`: it either stalls a turn asking again, or invents an address and the account silently sends as the authenticated one.
 - `Weegloo delivers a real test message before storing anything` — Creating an EmailAccount actually sends mail from the user's account; the agent otherwise treats the call as inert configuration.

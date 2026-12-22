@@ -35,9 +35,11 @@ Deploying successfully proves nothing here; the root path works in the broken ca
 
 Report the live URL only after this passes on a nested route.
 
-## Images — sourcing, and why the field stays wired
+## Sample-content images — sourcing, and why the field stays wired
 
-The spine's verdict is *never generate one*. What that leaves you to do:
+The spine's verdict for sample-content images (*Web 3*) is *never generate one*. Art the product
+itself is made of — a game's characters, sprites, backgrounds — is not this section's: that is
+*Web 5*. What the verdict leaves you to do here:
 
 - **Look before concluding there are none.** Images the user attached, named a path to, or already
   committed to the frontend repo (`public/`, `assets/`, `static/`) are the assets to use — upload

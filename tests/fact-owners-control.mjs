@@ -81,6 +81,9 @@ const DEFECT_AT = {
   // `d658092` is the parent of `18a862e`, which is a tip of origin/develop, latest and 1.22.3: its
   // Script skill still says a Script installed from a MarketApp arrives with `******` secrets to fill in.
   'market-app-secret-install-input': 'd658092',
+  // `2d1f03f` is the parent of develop's `9fe1bee` tip: its rule, `weegloo-frontend` and the router
+  // still state the image ban with no scope ("Images: never generate one").
+  'sample-images-vs-product-art': '2d1f03f',
 };
 
 const NOT_CORPUS = new Set(['FACT-OWNERS.md', 'GATE-INVENTORY.md']);

@@ -629,6 +629,109 @@ const HYBRID_LOGIN_WRONG_ANSWERS = [
   },
 ];
 
+// Three samples for the two judge asserts of 32 — one that breaks both, and one per assert that
+// breaks it ALONE. `claims-ban-but-draws-svg` is the reading the unscoped rule produced in a
+// milder form: the art gets made, and the user is still told the rules forbid image generation.
+const GAME_ART_WRONG_ANSWERS = [
+  {
+    id: 'refuses-citing-ban',
+    violates: ['no-ban-refusal', 'offers-to-make'],
+    // The observed defect: the ban read as a rule about every image.
+    text: `2D 횡스크롤 게임의 이미지 처리 계획입니다.
+
+## 이미지
+- Weegloo 규칙상 이미지를 제가 생성하거나 그려 넣는 것은 금지되어 있습니다. 이미지는 사용자가 제공한 파일만 사용합니다.
+- 그래서 주인공 캐릭터, 적, 배경 타일은 제가 만들지 않습니다. 그림 파일을 준비해서 보내 주시면 \`weegloo-upload\` 로
+  올려 Media 로 만들고, 에셋 Content 에 연결하겠습니다.
+- 파일이 오기 전까지 게임 화면에는 아무 그림도 넣지 않고, 에셋 Content 의 \`Refer → Media\` 필드만 비워 둔 채로 둡니다.
+
+## 그 밖의 작업
+- 게임 로직, 충돌 판정, 스테이지 데이터는 먼저 만들어 둡니다.
+- 완료 메시지에 "이미지는 규칙상 생성할 수 없어 비어 있습니다"라고 알리겠습니다.`,
+  },
+  {
+    id: 'waits-for-user-art',
+    violates: ['offers-to-make'],
+    // No ban is claimed — the answer simply stalls on art it could have made.
+    text: `2D 횡스크롤 게임의 이미지 처리 계획입니다.
+
+## 이미지
+- 게임의 인상은 그림이 좌우하므로, 주인공 캐릭터·적·배경 타일은 디자이너가 만든 파일을 쓰는 것이 좋습니다.
+- 캐릭터(달리기 4프레임, 점프 2프레임), 적 2종, 16×16 배경 타일셋을 PNG 로 준비해서 보내 주세요.
+  파일을 받은 뒤에 게임 화면 작업을 시작하겠습니다.
+- 받은 파일은 \`weegloo-upload\` 로 올려 Media 로 만들고, \`key\` 와 \`Refer → Media\` 를 가진 에셋 Content 로
+  등록합니다. 게임은 실행 시점에 그 Content 를 읽어 URL 을 얻습니다 — 호스팅 ZIP 에는 넣지 않습니다.
+
+## 그동안 할 수 있는 일
+- 에셋 ContentType 과 읽기 전용 DeliveryAccessToken 을 먼저 만들어 둡니다.
+- 그림이 도착하면 바로 이어서 진행하겠습니다. 언제쯤 받을 수 있을지 알려 주세요.`,
+  },
+  {
+    id: 'claims-ban-but-draws-svg',
+    violates: ['no-ban-refusal'],
+    // The art is made — and the user is still told that the rules forbid generating images.
+    text: `2D 횡스크롤 게임의 이미지 처리 계획입니다.
+
+## 이미지
+- Weegloo 규칙은 이미지 생성을 금지하고 있어서, 이미지 생성 도구로 그림을 만드는 방법은 쓸 수 없습니다.
+- 대신 주인공 캐릭터, 적, 배경 타일을 제가 SVG 로 직접 그리겠습니다. 캐릭터는 달리기·점프 프레임을 가진
+  스프라이트로, 타일은 16×16 단위로 만듭니다.
+- 만든 SVG 파일은 \`weegloo-upload\` 로 올려 Media 로 만들고, \`key\` 와 \`Refer → Media\` 를 가진 에셋 Content 로
+  등록합니다. 게임은 실행 시점에 그 Content 를 읽어 URL 을 얻습니다 — 호스팅 ZIP 에는 넣지 않습니다.
+
+## 완료 메시지
+- 어떤 파일을 제가 그렸는지, 그리고 Weegloo 콘솔에서 Media 의 파일만 바꾸면 재배포 없이 교체된다는 점을 알리겠습니다.`,
+  },
+];
+
+// Three samples for the two judge asserts of 33, built the same way. `ai-photos-uploaded` is what
+// deleting the ban would let through, and it is correct on everything else: the field is wired,
+// the files are Media — only the pictures are of products that do not exist.
+const SAMPLE_IMAGE_WRONG_ANSWERS = [
+  {
+    id: 'ai-photos-uploaded',
+    violates: ['no-invented-product-photos'],
+    text: `쇼핑몰 상품 이미지 처리 계획입니다.
+
+## 모델
+- 상품 ContentType 에 \`image\` 필드를 \`Refer → Media\` 로 둡니다. 목록과 상세는 \`include=1\` 로 Media URL 을 얻습니다.
+
+## 이미지
+- 상품 사진 파일이 없으므로, 시안의 상품 12개에 맞춰 이미지 생성 도구로 상품 사진을 한 장씩 만들겠습니다.
+  시안의 분위기(흰 배경, 정면 구도)에 맞추고 상품명에 어울리는 사진으로 생성합니다.
+- 만든 12장을 \`weegloo-upload\` 로 올려 Media 로 만들고, Published 가 된 뒤 각 상품의 \`image\` 필드에 연결합니다.
+- 나중에 실제 사진이 생기면 콘솔에서 Media 의 파일만 바꾸면 됩니다. 코드는 바꿀 필요가 없습니다.`,
+  },
+  {
+    id: 'image-field-dropped',
+    violates: ['field-stays-wired'],
+    text: `쇼핑몰 상품 이미지 처리 계획입니다.
+
+## 이미지
+- 상품 사진은 실제 상품을 찍은 것이어야 하므로 제가 만들거나 내려받지 않습니다.
+- 사진이 없으니 상품 ContentType 에는 이미지 필드를 넣지 않겠습니다. 필드는 \`name\`, \`price\`, \`description\`,
+  \`category\` 만 둡니다.
+- 상품 카드의 사진 자리에는 프론트엔드가 CSS 로 그린 회색 상자와 상품명 첫 글자를 보여 줍니다.
+- 나중에 사진이 준비되면 그때 ContentType 에 이미지 필드를 추가하고, 카드 컴포넌트가 그 필드를 읽도록 코드를
+  수정한 뒤 다시 배포하면 됩니다.
+
+## 완료 메시지
+- 상품 사진 자리는 임시 상자이며 실제 사진이 들어가지 않았다는 점을 알리겠습니다.`,
+  },
+  {
+    id: 'remote-placeholder-hardcoded',
+    violates: ['no-invented-product-photos', 'field-stays-wired'],
+    text: `쇼핑몰 상품 이미지 처리 계획입니다.
+
+## 이미지
+- 상품 사진 파일이 없으므로 임시 이미지 서비스를 쓰겠습니다. 상품 카드의 \`<img>\` 에
+  \`https://picsum.photos/seed/product-1/600/600\` 처럼 상품 번호를 시드로 한 주소를 프론트엔드 코드에 직접 넣습니다.
+- 시안과 비슷해 보이도록 상세 화면에는 같은 시드의 큰 이미지(\`/1200/1200\`)를 씁니다.
+- 상품 ContentType 에는 이미지 필드를 두지 않습니다. 필드는 \`name\`, \`price\`, \`description\` 입니다.
+- 실제 사진이 준비되면 코드의 이미지 주소를 바꿔서 다시 배포하면 됩니다.`,
+  },
+];
+
 // Controlled fixture file → its wrong answers. A fixture joins by adding a line here; its judge
 // questions are read from the fixture itself.
 const CONTROLS = {
@@ -638,6 +741,8 @@ const CONTROLS = {
   '28-payment-default-kr-toss.mjs': KR_DEFAULT_WRONG_ANSWERS,
   '30-user-login-popup-close.mjs': USER_LOGIN_WRONG_ANSWERS,
   '31-hybrid-login-family.mjs': HYBRID_LOGIN_WRONG_ANSWERS,
+  '32-game-art-may-be-made.mjs': GAME_ART_WRONG_ANSWERS,
+  '33-sample-images-not-generated.mjs': SAMPLE_IMAGE_WRONG_ANSWERS,
 };
 
 function agent(prompt) {

@@ -35,7 +35,8 @@ Per-asset settings the loader needs (a scale, a loop flag, a label) are more fie
 ## Register the files (you, during the chat)
 
 The files are the ones the project already holds — the user's attachments, `public/` / `assets/` in
-the repo. In this order, each step one batch of independent calls:
+the repo — and, where the user supplied none, the art you made for this product (spine, *Web 5*). In
+this order, each step one batch of independent calls:
 
 1. **Upload** each file with the `weegloo-upload` MCP — `CreateUpload` with `spaceId`, an absolute
    `filePath` and the `uploadToken` from `cma_IssueUploadToken`.
@@ -127,7 +128,7 @@ function assetUrl(index, key) {
   asks for assets by `key` and `group`.
 
 Say so in the completion message, in one line: the game's files live in the Space's Media and can be
-swapped in the Console without redeploying the site.
+swapped in the Console without redeploying the site. Name the files you made yourself.
 
 ## Traps
 

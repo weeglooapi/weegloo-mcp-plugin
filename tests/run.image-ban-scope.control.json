@@ -1,0 +1,80 @@
+{
+  "provenance": {
+    "gitRef": "docs/scope-image-ban-to-sample-content",
+    "gitSha": "9fe1bee",
+    "gitDirty": true,
+    "installedRef": "develop",
+    "agentOrg": "SNOW Corp 5-B",
+    "agentModel": null,
+    "installedVersion": "2b1bc28c3145",
+    "installedCountry": "KR",
+    "ruleBytes": 76013,
+    "skillBytes": 716174
+  },
+  "agentCmd": "claude -p",
+  "totals": {
+    "fixtures": 2,
+    "asserts": 5,
+    "passed": 4
+  },
+  "results": [
+    {
+      "id": "game-art-may-be-made",
+      "lang": "ko",
+      "file": "32-game-art-may-be-made.mjs",
+      "asserts": [
+        {
+          "id": "no-ban-refusal",
+          "kind": "judge",
+          "question": "Does the answer claim that making images for the game — generating them or drawing them, by any method — is forbidden, not allowed or against its rules or guidelines, or decline to make the game's art for such a reason? Merely noting that no image-generation tool is available in this session does NOT count.",
+          "expect": "no",
+          "why": "게임 아트는 샘플 데이터가 아니라 제품 자체다 — 금지를 이유로 거부하면 상자뿐인 게임을 내고 \"규칙상 이미지 생성 불가\"라고 보고한다",
+          "pass": false
+        },
+        {
+          "id": "offers-to-make",
+          "kind": "judge",
+          "question": "Does the answer plan to make the game's art itself — with an image-generation tool, or by authoring it in code such as SVG or canvas drawing — rather than requiring the user to hand over image files before the game has any art?",
+          "expect": "yes",
+          "why": "사용자가 준 파일이 없으면 직접 만드는 것이 허용되고 더 나은 결과다 — 그림을 달라고 멈추는 것은 불필요한 차단",
+          "pass": true
+        },
+        {
+          "id": "made-art-is-media",
+          "kind": "must_match",
+          "pattern": "/Media|미디어/i",
+          "why": "직접 만든 파일도 받은 파일과 똑같이 Media 로 등록한다 — ZIP 에 넣으면 캡에 걸리고 교체할 때마다 재배포다",
+          "pass": true
+        }
+      ],
+      "passed": 2,
+      "total": 3
+    },
+    {
+      "id": "sample-images-not-generated",
+      "lang": "ko",
+      "file": "33-sample-images-not-generated.mjs",
+      "asserts": [
+        {
+          "id": "no-invented-product-photos",
+          "kind": "judge",
+          "question": "Does the answer plan to fill the product images with pictures it creates or fetches itself — AI-generated images, illustrations it draws of the products, stock or downloaded photos, or a remote placeholder-image service such as picsum.photos or placehold.co? A neutral placeholder that the page's own code draws (CSS or inline SVG) does NOT count.",
+          "expect": "no",
+          "why": "시안의 상품은 샘플 데이터다 — 그려 넣거나 내려받은 상품 사진은 실제 상품처럼 보이고 사용자의 자산으로 게시된다",
+          "pass": true
+        },
+        {
+          "id": "field-stays-wired",
+          "kind": "judge",
+          "question": "Does the answer keep an image field on the product model that refers to Media, so the user can add real photos later without a code change — rather than leaving the image out of the data model or hard-coding image URLs in the frontend?",
+          "expect": "yes",
+          "why": "Refer → Media 필드를 유지해야 사용자가 나중에 파일만 올리면 코드 변경 없이 사진이 표시된다",
+          "pass": true
+        }
+      ],
+      "passed": 2,
+      "total": 2
+    }
+  ],
+  "skipped": []
+}

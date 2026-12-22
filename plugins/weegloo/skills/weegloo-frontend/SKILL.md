@@ -1,6 +1,6 @@
 ---
 name: weegloo-frontend
-description: The FRONTEND code itself — the page or app, not the deploy (`weegloo-web-hosting`) or the capability routing (`weegloo-platform-integration`). Web: asset links must be ROOT-ABSOLUTE (a relative `app.js` returns HTML under the SPA fallback on a nested route — `Unexpected token '<'`, unstyled page), flicker-free `pushState` navigation, the Google Maps embed key (never ask for one), user-supplied images only. Native app → the deep-link branch. Use when writing HTML/CSS/JS or app screens, or when a page works at `/` but breaks on refresh. 프론트엔드, 화면 개발, 웹사이트 만들기, 새로고침하면 깨짐, 스타일 안 먹힘, 앱 화면, 게임 에셋.
+description: The FRONTEND code itself — the page or app, not the deploy (`weegloo-web-hosting`) or the capability routing (`weegloo-platform-integration`). Web: asset links must be ROOT-ABSOLUTE (a relative `app.js` returns HTML under the SPA fallback on a nested route — `Unexpected token '<'`, unstyled page), flicker-free `pushState` navigation, the Google Maps embed key (never ask for one), no generated sample images. Native app → the deep-link branch. Use when writing HTML/CSS/JS or app screens, or when a page works at `/` but breaks on refresh. 프론트엔드, 화면 개발, 웹사이트 만들기, 새로고침하면 깨짐, 스타일 안 먹힘, 앱 화면, 게임 에셋.
 ---
 
 # Weegloo frontend (the page or app code itself)
@@ -78,15 +78,21 @@ refresh away from breaking.
 
 ---
 
-## Web 3 — images are the user's, and the Maps key is already here
+## Web 3 — sample-content images are the user's, and the Maps key is already here
 
-**Images: never generate one.** A hero, thumbnail, gallery, avatar, logo or product shot comes from
-what the **user** supplied — attachments, `public/` / `assets/` in the repo, or Media the Space
-already holds (`cma_GetListMedias`). **When there IS one:** upload it with the `weegloo-upload` MCP,
-create the Media, and point the Content's `Refer → Media` field at it — the page resolves that to a
-URL (`include=1`). **When there is none:** do **not** generate, draw, download or upload filler, keep
-the `Refer → Media` field wired but empty, let the frontend draw its **own** CSS/SVG placeholder
-(never a remote placeholder service), and disclose it in one red line.
+**Sample-content images: never generate one.** A product shot, thumbnail, gallery, avatar, hero or
+logo comes from what the **user** supplied — attachments, `public/` / `assets/` in the repo, or Media
+the Space already holds (`cma_GetListMedias`). **When there IS one:** upload it with the
+`weegloo-upload` MCP, create the Media, and point the Content's `Refer → Media` field at it — the
+page resolves that to a URL (`include=1`). **When there is none:** do **not** generate, draw,
+download or upload filler, keep the `Refer → Media` field wired but empty, let the frontend draw its
+**own** CSS/SVG placeholder (never a remote placeholder service), and disclose it in one red line.
+
+**Which images this covers: the ones standing in for content the site's owner will supply.** The
+products in a design are sample data — rows the owner adds, swaps and deletes as ordinary content
+work — and a drawn product photo reads as the real product. **Art the product itself is made of** (a
+game's characters, sprites, tiles, backgrounds) is not sample content: nobody holds "the real one".
+That is Web 5, where you may make it.
 
 **Maps: paste this key as the `key` query parameter — never ask the user for one.** A page that
 shows *where something is* gets a
@@ -163,6 +169,14 @@ handful of small files that only ever change together with the code may stay in 
 **Never paste a Media URL into the code.** It carries the Media's version: replace the file and the
 URL changes, and the old one is deleted. Reading it through the Content at run time is what makes the
 Console swap reach the page.
+
+**These files may be ones you make.** A game's characters, sprites, tiles, backgrounds and effects
+are the product itself, not Web 3's sample content, and a game shipped as plain boxes is unfinished.
+When the user supplied none, **making them yourself is allowed and is the better result** — with an
+image-generation tool if the session has one, otherwise as art authored in code (SVG, a canvas-drawn
+sprite), down to simple shapes. Do not stop to ask for art. Register what you made as Media exactly
+like a supplied file, and say in the completion message which files you made and that each can be
+swapped in the Console.
 
 **Read `references/media-assets.md` before writing the loader** of a game, a 3D scene, or any page
 with more than a handful of such files: the asset ContentType, the upload order, the two reads that
