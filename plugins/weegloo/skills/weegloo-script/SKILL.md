@@ -123,7 +123,7 @@ id a Content's `Refer` holds, and never look one up with `ResourceFind` / `Resou
 `method`, `url` (value expression), `headers` (`[{ key, value }]` — a credential is written as
 `"Bearer { /secrets/<key> }"`, *Secrets & auth*), `body`, `timeoutMs` (omitted ⇒ **30s**, cap **60s**), `retry` (default `0`,
 cap **2**; retries only on status ≥ 400), `ignoreStatusCode` (default `false`), `responseType`
-(**`json`** default | `text`). Binds **`{ status, body, headers }`**.
+(**`Json`** default | `Text`). Binds **`{ status, body, headers }`**.
 
 - **A `Content-Type` header decides how `body` is serialized** (no separate field; case- and
   `;charset=`-insensitive). None ⇒ **JSON**. **`application/x-www-form-urlencoded`** ⇒ nested keys
@@ -133,8 +133,8 @@ cap **2**; retries only on status ≥ 400), `ignoreStatusCode` (default `false`)
   one that can**, so the header never describes a body that is not there.
 - **`Content-Length` cannot be declared** in `headers` (rejected at save) — the platform sets it from
   the body it actually sends.
-- **`responseType` decides what `body` is:** `json` parses it (`{ /resp/body/items/0/id }`) and
-  **fails when the response is not JSON**; `text` binds the raw string (plain-text / XML / CSV, or
+- **`responseType` decides what `body` is:** `Json` parses it (`{ /resp/body/items/0/id }`) and
+  **fails when the response is not JSON**; `Text` binds the raw string (plain-text / XML / CSV, or
   text you will `ParseJson` yourself). An empty body (`204`) binds `null`.
 - **A final status ≥ 400 fails the statement** (uncaught ⇒ the engine surfaces **502**). A failed
   statement binds nothing, so read the failure in `catch` via **`{ /error/message }`** (it carries the
@@ -181,7 +181,7 @@ run), and the full failure list.
 
 - **`ParseJson`** — turn a **JSON string into a value** you can address with pointers. `value` (the
   text), **`name` required**. Use it wherever JSON arrives *inside* a string: an LLM's structured
-  output, a JSON blob in a LongText field, a `responseType: "text"` body. Then read
+  output, a JSON blob in a LongText field, a `responseType: "Text"` body. Then read
   `{ /answer/score }`. **Text that is not JSON fails** the statement (the "LLM answered in prose"
   case — catch with `Try`); blank text fails too; a value already an object/array binds unchanged.
 - **`SetVar`** — `var` (read as `{ /vars/<var> }`), `value` (may reference itself to **accumulate**).
