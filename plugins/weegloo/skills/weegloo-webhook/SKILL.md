@@ -43,7 +43,7 @@ A **Webhook** reacts to **Space events**. On a matching event it performs **exac
 | `filters` | narrow which events fire — keys `sys.id` (a specific item), `sys.contentType.sys.id` (**Content topics only** — silently ignored on ContentType/Media/Comment triggers), `sys.createdBy.sys.id`, `sys.updatedBy.sys.id` (last editor); operators **`EQ`, `NE`, `IN`, `NOT_IN`, `REGEX`, `NOT_REGEX`** |
 | `url` | external endpoint — **mutually exclusive with `script`** |
 | `script` | `Refer` → a Script to run instead of the URL — **mutually exclusive with `url`** |
-| `headers` | 0–30 `WebhookHeader`s; mark auth/keys as **`secret: true`** (encrypted at rest) |
+| `headers` | 0–30 `WebhookHeader`s; mark auth/keys as **`secret: true`** (encrypted at rest). **`Content-Length` is rejected at save** — the platform sets it |
 | `basicAuth` | optional Basic auth for the URL path: `{ "username", "password" }`. `password` is never returned — on PUT send `username` alone to keep it, omit or `null` to remove; on PATCH set it with `add`, not `replace` |
 | `transformation` | **required** object that shapes the outbound URL request (its members all default, so `{}` suffices): `method` (GET/POST/PUT/DELETE/PATCH, default POST), `contentType`, `body` (JSON-Pointer templating like `{ /payload/sys/id }`), `includeBody` (default `true`) |
 | `runAs` | **`HookOwner`** (default; the webhook's creator) or **`EventUser`** (the user who caused the change) |

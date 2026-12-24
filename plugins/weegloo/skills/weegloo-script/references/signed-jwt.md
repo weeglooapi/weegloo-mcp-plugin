@@ -82,6 +82,7 @@ its first run does. Each fails the statement:
 | Cause | Status |
 |---|---|
 | `signingKey` resolves to nothing, is not a PEM private key, or is not an RSA key of 2048+ bits (an EC key, a 1024-bit key) | `400`; the message never echoes the key |
+| `signingKey` is a **password-protected** PEM | `400` saying so — strip the password once (`openssl pkey -in key.pem -out key-nopass.pem`) and store that key |
 | `claims` resolves to an empty object, or to something that is not an object | `400` |
 | a claim or `header` value resolves to `null` — e.g. a `{ /payload/… }` the caller did not send | `400`, naming the key |
 | `header` sets `alg` or `typ` | `400` |

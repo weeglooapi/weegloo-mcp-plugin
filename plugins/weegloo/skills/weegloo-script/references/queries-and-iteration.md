@@ -165,7 +165,9 @@ are not searchable at all) — `weegloo-create-content-type`.
 | `Loop` `maxIterations` / `ResourceForEach` `limit` cap | **10,000** |
 | `EmailSend` recipients (`to`+`cc`+`bcc`) | **50** |
 | `Signature` `value` — **resolved** message | **65,536 chars** (over ⇒ statement fails, `422`) |
-| `Hash` `value` — **resolved** message | **128 chars** (over ⇒ statement fails, `422`) |
+| `Hash` `value` — **resolved** message | **65,536 chars** (over ⇒ statement fails, `422`) |
+| `Encode` `value` — **resolved** text | **65,536 chars** (over ⇒ statement fails, `422`) |
+| `Return` `headers` (with `asResponse`) — names + values | **2,048 bytes** (over ⇒ the run fails) |
 | `Regex` `pattern` — as authored | **128 chars** (rejected at save) |
 | `Regex` `value` — **resolved** text | **10,240 chars** (over ⇒ statement fails) |
 | `JWT` `claims` — **resolved**, serialized | **65,536 chars** (over ⇒ statement fails, `422`) |
@@ -195,7 +197,7 @@ already made stay made. Split work that cannot fit into runs that can (the job p
 - An empty **`ResourceForEach` `onEach`** block (empty `If`/`Loop`/`Try`/`Parallel` bodies are fine).
 - A binding **`name`** that is not `^[a-zA-Z0-9_-]+$` (no `/`, `~`, dots, spaces or other
   punctuation), is duplicated, or shadows a reserved root
-  (`payload`/`rawPayload`/`headers`/`now`/`vars`/`error`).
+  (`payload`/`rawPayload`/`headers`/`params`/`method`/`now`/`vars`/`error`).
 - A **`:self`** filter while **`anonymousCallEnabled`** is true — **`WGL400061`**.
 - A `Regex` `pattern` over 128 chars, or one that does not compile (**the whole run fails before any
   statement executes**, including a pattern in a branch that would never be taken).

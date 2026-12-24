@@ -33,9 +33,13 @@ locking); **privilege delegation** (a low-privilege caller performs ONE privileg
   `Execute`** on the role that identity resolves to.
   - **`POST /v1/spaces/{spaceId}/scripts/{scriptId}/execute`** — with a JSON **payload**, which
     statements read as `{ /payload/... }`. **The request's HTTP method must match
-    `definition.method`.** The frontend calls this directly over REST; that is the runtime path, not
-    an agent-only action.
+    `definition.method`** — or be any of GET, POST, PUT, PATCH, DELETE when that is **`Any`**. The
+    frontend calls this directly over REST; that is the runtime path, not an agent-only action.
   - **`POST …/scripts/{scriptId}/execute/anonymous`** — the same, with no token at all.
+  - **The body need not be a JSON object:** a JSON array, **`application/x-www-form-urlencoded`**
+    (`/payload` = an object of names and **string** values, a repeated name ⇒ an array) and
+    **`text/plain`** (`/payload` = the string) are taken too — what a third party's webhook sends.
+    Any other type is refused `415`.
 - The run happens **on the request** and the response carries what `Return` produced (`200` by
   default) — from the caller's side an ordinary API call. Nothing is queued and there is nothing to
   poll, so **the time the Script can spend is a design constraint**.
@@ -53,7 +57,7 @@ locking); **privilege delegation** (a low-privilege caller performs ONE privileg
   "directCallEnabled": true,              // default true  — may be invoked through /execute at all
   "anonymousCallEnabled": false,          // default false — may ALSO be invoked with no token
   "definition": {
-    "method": "Post",                       // Get|Post|Put|Patch|Delete — execute must use this method
+    "method": "Post",                       // Get|Post|Put|Patch|Delete|Any — execute must use this method (Any: any of the five)
     "payloadSchema": { /* optional JSON Schema; the /execute payload is validated against it */ },
     "statements": [ /* run top-to-bottom, stop on Return */ ],
     "secrets": [ /* private values the statements read as { /secrets/<key> } — Secrets & auth */ ]
@@ -61,6 +65,9 @@ locking); **privilege delegation** (a low-privilege caller performs ONE privileg
 }
 ```
 
+- **`payloadSchema` with no top-level `type` admits an object payload only** — an array or text body
+  is then refused `400`. To take one, declare `"type": "array"` / `"type": "string"`; a form's values
+  are always strings, so type them as strings.
 - **`directCallEnabled: false`** ⇒ the Script runs **only** as a Webhook's action or a Scheduler's
   run; both execute endpoints reject the call with **`WGL422062`**.
 - **`anonymousCallEnabled: true`** ⇒ `/execute/anonymous` accepts a caller with **no token**. It runs
@@ -74,7 +81,7 @@ locking); **privilege delegation** (a low-privilege caller performs ONE privileg
 Every statement carries a **`type`** (**always include it**) and an optional **`name`** binding its
 result as `{ /<name>/… }` for later statements. They run top-to-bottom and stop at `Return`. A
 binding `name` must match `^[a-zA-Z0-9_-]+$`, be unique, and not shadow a reserved root
-(`payload`/`rawPayload`/`headers`/`now`/`vars`/`error`/`secrets`).
+(`payload`/`rawPayload`/`headers`/`params`/`method`/`now`/`vars`/`error`/`secrets`).
 
 On resource statements **`resource`** is **`Content` | `Media`**, plus two narrow cases:
 **`ServiceUser`** takes the read statements plus `ResourceUpdate`/`ResourcePatch` of its
@@ -104,13 +111,19 @@ id a Content's `Refer` holds, and never look one up with `ResourceFind` / `Resou
   `finally` (optional, **always runs**). Wrap risky HTTP/writes here.
 - **`Return`** — `value` (optional), `isError` (default `false`; `true` delivers the value as the
   response **`error`** instead of `return`), `statusCode` (default `200`). **Terminates.**
+  The caller gets HTTP `200` and a response object carrying that `statusCode` — unless
+  **`asResponse: true`**: then `/execute` answers with **`value` itself** (object or array ⇒
+  `application/json`; string, number or boolean ⇒ `text/plain`; `null` ⇒ empty body) under
+  **`statusCode` as the real HTTP status** (`200`–`499`), plus optional **`headers`**
+  (`[{ key, value }]`, names starting `x-`). Use it when the caller dictates the reply — detail in
+  `references/verify-callbacks.md`. A Webhook or Scheduler run ignores it.
 
 ### `Http` — call an external API
 
 `method`, `url` (value expression), `headers` (`[{ key, value }]` — a credential is written as
 `"Bearer { /secrets/<key> }"`, *Secrets & auth*), `body`, `timeoutMs` (omitted ⇒ **30s**, cap **60s**), `retry` (default `0`,
 cap **2**; retries only on status ≥ 400), `ignoreStatusCode` (default `false`), `responseType`
-(**`json`** default | `text`). Binds **`{ status, body }`**.
+(**`json`** default | `text`). Binds **`{ status, body, headers }`**.
 
 - **A `Content-Type` header decides how `body` is serialized** (no separate field; case- and
   `;charset=`-insensitive). None ⇒ **JSON**. **`application/x-www-form-urlencoded`** ⇒ nested keys
@@ -118,13 +131,20 @@ cap **2**; retries only on status ≥ 400), `ignoreStatusCode` (default `false`)
   `null` empty (`memo=`), percent-encoded UTF-8 — what an OAuth **token endpoint** wants.
   **`text/plain`** ⇒ the bare value, unquoted. **Any other declared type keeps its header and sends JSON.** A body the declared type cannot carry is sent under
   one that can**, so the header never describes a body that is not there.
+- **`Content-Length` cannot be declared** in `headers` (rejected at save) — the platform sets it from
+  the body it actually sends.
 - **`responseType` decides what `body` is:** `json` parses it (`{ /resp/body/items/0/id }`) and
   **fails when the response is not JSON**; `text` binds the raw string (plain-text / XML / CSV, or
   text you will `ParseJson` yourself). An empty body (`204`) binds `null`.
 - **A final status ≥ 400 fails the statement** (uncaught ⇒ the engine surfaces **502**). A failed
   statement binds nothing, so read the failure in `catch` via **`{ /error/message }`** (it carries the
   status + a body snippet), **not** `{ /<name>/body }`. `ignoreStatusCode: true` binds
-  `{ status, body }` for any status so you branch on `{ /<name>/status }` yourself.
+  `{ status, body, headers }` for any status so you branch on `{ /<name>/status }` yourself.
+- **`headers` are the response's, names lower-cased** — `{ /resp/headers/location }` (case-sensitive,
+  unlike `/headers`); a header sent more than once is one `, `-joined string, and a call that got no
+  response binds `{}`. A 3xx is **not followed**, so the redirect target is read here. **`{ /resp }`
+  whole includes them** — `Return` or store `{ /resp/body }`, not `{ /resp }`, unless the upstream's
+  headers are meant to go along.
 - **Sending a file: `urlBody` / `multipartBody`** — the platform fetches the bytes from a URL (e.g. a
   Media file's `url`) and sends them as the raw body or as `multipart/form-data` file parts. Every
   fetched URL passes the same egress check as `url` and is size-capped **per plan**. A **2xx or 3xx**
@@ -185,10 +205,16 @@ run), and the full failure list.
   ⚠️ **Never `Return` the SMTP error verbatim** — it quotes the refused address, which on a
   `toServiceUser` send **leaks a member's email**.
 
-> **Receiving a signed request** — `Signature` (HMAC, constant-time), `Hash` (unkeyed digest) and
+> **Receiving a signed request** — `Signature` (an HMAC such as `"algorithm": "HmacSHA256"`, or an
+> RSA / ECDSA / Ed25519 signature checked with the sender's public key), `Hash` (digest or HMAC) and
 > `Regex` (`Match`/`Capture`, the only way to cut text apart) live in
-> **`references/verify-callbacks.md`**. Read it when the Script *receives* a webhook (a payment
-> provider's callback) rather than calling out, or before enabling `anonymousCallEnabled`.
+> **`references/verify-callbacks.md`**, with how to answer the sender (`asResponse`, a form or text
+> body, the query string). Read it when the Script *receives* a webhook (a payment provider's
+> callback) rather than calling out, or before enabling `anonymousCallEnabled`.
+>
+> **Signing or encrypting what the Script sends** — `Hash` makes an HMAC or a private-key signature,
+> `Encode` / `Decode` do Base64, AES and RSA-OAEP: **`references/sign-and-encrypt.md`**. Read it when
+> an outbound request must carry a signature, or a value must be encrypted, decrypted or Base64-encoded.
 
 ### Resource reads (`requiredAction: Read`)
 
@@ -249,7 +275,9 @@ All reads take **`from`**: **`Current`** (live draft, what CMA/ACMA read; **defa
 **Media ingest** — `fields.file.{locale} = { "source": "…", "encoding": "url" | "base64" }` on a Media
 `ResourceCreate` / `ResourceUpdate` (re-ingests the listed locales) / `ResourcePatch` (just the named
 ones). **`url`** makes the worker fetch the bytes **outside the 10 MiB `Http` cap**; **`base64`**
-decodes the value; **`Binary` is rejected (`400`)**. An ingest **may** sit inside a `Loop` body /
+decodes the value; **`Binary` is rejected (`400`)**. A `url` ingest may carry **`headers`**
+(`[{ key, value }]`, each value a template — a token goes in as `{ /secrets/<key> }`): they are sent
+with that fetch and never stored on the Media. An ingest **may** sit inside a `Loop` body /
 `onEach`. A Media still **processing** cannot be updated/patched/deleted and will not publish
 (`weegloo-media-lifecycle`).
 
@@ -274,9 +302,11 @@ Any string value may embed a pointer. Roots:
 
 | Root | Resolves to |
 |------|-------------|
-| `/payload` | the JSON body passed to `/execute` — `{ /payload/fields/prompt }` |
+| `/payload` | the body passed to `/execute`, read per its type (JSON object or array; a form ⇒ object; text ⇒ string) — `{ /payload/fields/prompt }` |
 | `/rawPayload` | that body as the caller's **own text, before parsing** — the only form a signature can be checked against |
 | `/headers` | request headers, **keys lower-cased** — `{ /headers/authorization }` |
+| `/params/<name>` | the call URL's **query** values — a string, or an array when the name repeats (`?a` alone ⇒ `""`); names are case-sensitive; `{}` on a Webhook / Scheduler run |
+| `/method` | the call's HTTP method, upper-case (`GET`); `null` on a Webhook / Scheduler run |
 | `/now` | when the run started: **`/now/seconds`**, **`/now/millis`**, **`/now/iso`** |
 | `/<name>` | an earlier statement's result — `{ /resp/body/... }`, `{ /post/sys/id }` |
 | `/vars/<name>` | a `SetVar` variable |
@@ -287,6 +317,10 @@ Any string value may embed a pointer. Roots:
   concatenates as string (`"page-{ /payload/fields/n }-of-10"`) — so two pointers in one string
   already concatenate and need no `$cat`. Missing path → **`null`** (single) / **`""`** (mixed).
   Literal brace: **`\{`** (other braces, e.g. a JSON literal, need no escape).
+- **Where only text fits** — a `Hash` / `Signature` `value`, an `Http` `url` or header value — a single
+  pointer to an **object or array is written as its JSON text** (`{"a":1}`), the same text it gives
+  inside a mixed template. `$cat` does not do this to an object operand: write the pointer in a
+  template string instead.
 - **`/now` is read once per run** and shared by `Parallel` branches, so no two statements disagree
   about "now". `/now/iso` is the same rendering as `sys.createdAt`.
 - **JsonLogic** operators: `if`/`?:`, `and`/`or`/`!`/`!!`, `==`/`!=`/`===`/`!==`/`<`/`<=`/`>`/`>=`,
@@ -333,7 +367,7 @@ Keep an iterating body **idempotent / resumable** and split work that cannot fit
 Everyday caps: `Http` `timeoutMs` **60s** (default 30s), `retry` **2**, response body **10 MiB** ·
 `EmailSend` **30s**, 50 recipients · `SetVar` **10** · `Cache` **5** · `Loop` `maxIterations` /
 `ForEach` `limit` **10,000**. **Statement count and external-I/O count are per-plan — never
-hard-code them.** Full table, the resolved-length caps on `Signature`/`Hash`/`Regex`/`JWT`, and the
+hard-code them.** Full table, the resolved-length caps on `Signature`/`Hash`/`Encode`/`Regex`/`JWT`, and the
 rest of save-time validation: **`references/queries-and-iteration.md`**.
 
 Scripts **per Space** are plan-limited, and **executions are a monthly allowance for the whole
@@ -509,8 +543,12 @@ on create, alongside every **other non-optional locale** the space defines — `
 - **`references/queries-and-iteration.md`** — `ResourceForEach` / `ResourceCount` in full, Advanced
   Search (`advanced`) in full, the limits table and save-time validation. Read it when the Script
   searches, iterates or counts, or is large enough that the run budget matters.
-- **`references/verify-callbacks.md`** — `Signature` / `Hash` / `Regex`, the replay window and the
-  anonymous endpoint. Read it when the Script *receives* a signed request instead of sending one.
+- **`references/verify-callbacks.md`** — `Signature` / `Hash` / `Regex`, the replay window, answering
+  the sender (`asResponse`, form and text bodies, `/params`, `Any`) and the anonymous endpoint. Read it
+  when the Script *receives* a request from a third party instead of sending one.
+- **`references/sign-and-encrypt.md`** — `Hash` as an HMAC or private-key signature on what the Script
+  sends, and `Encode` / `Decode` (Base64, AES, RSA-OAEP). Read it before a Script signs an outbound
+  request or encrypts, decrypts or Base64-encodes a value.
 - **`references/signed-jwt.md`** — the `JWT` statement in full: the service-account token exchange,
   storing the private key, what fails at run time. Read it before a Script signs a token for an
   outbound call.
