@@ -329,8 +329,8 @@ amount comparison, same write-back:
   widget amount anyway, Toss refuses this confirm, because it differs from the amount the buyer
   authenticated; handle that like its other failure codes (below). Nothing is charged — approval,
   not authentication, is what debits.
-- **Precompute the `Basic` value and keep it a Script secret.** A Script cannot base64-encode an
-  arbitrary string, so encode `secretKey + ":"` at authoring time and declare the result in the
+- **Precompute the `Basic` value and keep it a Script secret.** Base64-encode `secretKey + ":"`
+  once, at authoring time, and declare the result in the
   Script's `definition.secrets` — `{ "key": "TOSS_BASIC_AUTH", "value":
   "dGVzdF9nc2tfZG9jc19PYVB6OEw1S2RtUVhrelJ6M3k0N0JNdzY6", "description": "Toss secret key, base64 of
   key + ':'" }` — never as a literal in the statements. Both `Http` statements read the same secret:

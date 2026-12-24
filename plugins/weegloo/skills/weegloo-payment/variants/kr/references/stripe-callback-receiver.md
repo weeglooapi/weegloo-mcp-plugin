@@ -94,7 +94,7 @@ Stripe-Signature: t=1492774577,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56
 { "type": "If", "condition": { "!": "{ /sig }" },
   "then": [ { "type": "Return", "isError": true, "statusCode": 401, "value": "bad signature" } ] },
 
-{ "type": "Signature", "name": "verified", "algorithm": "SHA256",
+{ "type": "Signature", "name": "verified", "algorithm": "HmacSHA256",
   "secret": "{ /secrets/STRIPE_WEBHOOK_SECRET }", "secretEncoding": "Utf8",
   "value": "{ /sig/1 }.{ /rawPayload }",
   "expected": "{ /sig/2 }" },
@@ -127,14 +127,14 @@ provider's exact form, case included, or its `$===` compare fails every delivery
 | Signed message joins values from **separate** headers | `Signature` over `"{ /headers/a }.{ /headers/b }.{ /rawPayload }"` |
 | **Keyless** salted digest — a hash of concatenated fields *including* a shared secret | `Hash` with `encoding` matching the provider's form + compare with `$===` |
 | Legacy `MD5(…)` digest | `Hash` with `algorithm: "MD5"`, `encoding` matching the provider's form |
-| Asymmetric signature (RSA/ECDSA), or a scheme requiring a fetched certificate | **not covered** — `Signature` is keyed-hash only; use shape A instead |
+| Asymmetric signature (RSA, ECDSA or Ed25519) checked with a public key the provider publishes | `Signature` with `algorithm` `RsaSHA256` / `EcdsaSHA256` / `Ed25519` (or the `SHA384` / `SHA512` forms) and that **public key** as `secret` |
+| A scheme requiring a certificate or key fetched per delivery | **not covered** — use shape A instead |
 
 `Hash` takes the secret inside `value` as `{ /secrets/<key> }`, wherever that scheme puts it, and caps the resolved `value` at
-**128 characters**, checked when the statement runs, not at save (over ⇒ it fails with `422`) — so
-size it by the longest value every field and the key can take, not by one test delivery. A scheme
-that can exceed it is **not covered**, like the asymmetric row: `Signature` is an HMAC, a different
-code from a plain digest, so it cannot stand in — use shape A instead. Statement fields, `Capture`
-indexing and the other caps are `weegloo-script`'s.
+**65,536 characters**, checked when the statement runs, not at save (over ⇒ it fails with `422`).
+`Signature` cannot stand in for a keyless digest — it checks an HMAC or a public-key signature, a
+different code from a plain digest. Statement fields, `Capture` indexing and the other caps are
+`weegloo-script`'s.
 
 ## B-4. Replay window
 
