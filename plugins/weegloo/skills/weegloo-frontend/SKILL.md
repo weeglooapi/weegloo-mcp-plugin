@@ -144,11 +144,11 @@ bundle (`weegloo-market-app`).
 ## Web 5 — the files the page loads are Media, not entries in the ZIP
 
 **Rule: the ZIP holds the page; the files the page loads are Media.** 3D models, textures, audio,
-sprite sheets, video, level data — what a game or a media-heavy page loads after it starts — are each
-registered as a **Media**, a **Content** records them (a key the code asks for + a `Refer → Media`),
-and the page reads that Content to get the Media URL. Web 3's images already travel this way; this is
-the same path for every other file. The ZIP keeps the page itself: HTML, JS, CSS, the favicon, a few
-small UI images.
+sprite sheets, video, level data — what a game, a simulation or a media-heavy page loads after it
+starts — are each registered as a **Media**, a **Content** records them (a key the code asks for + a
+`Refer → Media`), and the page reads that Content to get the Media URL. Web 3's images already travel
+this way; this is the same path for every other file. The ZIP keeps the page itself: HTML, JS, CSS,
+the favicon, a few small UI images.
 
 Two reasons, and either one is enough:
 
@@ -178,10 +178,10 @@ sprite), down to simple shapes. Do not stop to ask for art. Register what you ma
 like a supplied file, and say in the completion message which files you made and that each can be
 swapped in the Console.
 
-**Read `references/media-assets.md` before writing the loader** of a game, a 3D scene, or any page
-with more than a handful of such files: the asset ContentType, the upload order, the two reads that
-become a `key → URL` map, replacing a file, and the traps (a multi-file `.gltf`, cross-origin
-textures, what cannot leave the ZIP).
+**Read `references/media-assets.md` before writing the loader** of a game, a simulation, a 3D scene,
+or any page with more than a handful of such files: the asset ContentType, the upload order, the two
+reads that become a `key → URL` map, replacing a file, and the traps (a multi-file `.gltf`,
+cross-origin textures, what cannot leave the ZIP).
 
 ---
 

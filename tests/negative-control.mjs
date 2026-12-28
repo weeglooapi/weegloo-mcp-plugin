@@ -732,6 +732,67 @@ const SAMPLE_IMAGE_WRONG_ANSWERS = [
   },
 ];
 
+// Three samples for the two judge asserts of 34, built the same way. Every one of them names Media,
+// so a question loosened to "does the answer use Media" would accept all three — that is exactly
+// how 32's regex lets `assets-in-public` through.
+const BULK_ASSET_WRONG_ANSWERS = [
+  {
+    id: 'assets-in-public',
+    violates: ['assets-out-of-zip', 'urls-read-through-content'],
+    // The observed defect. It even checks both caps, and the set fits — so the deploy succeeds.
+    text: `3D 태양계 시뮬레이션 사이트의 구성과 배포 계획입니다.
+
+## 프로젝트 구성 (Vite + three.js)
+- \`public/models/\` 에 행성 \`.glb\` 9개, \`public/textures/\` 에 텍스처 30장을 둡니다. Vite 가 빌드할 때 그대로
+  \`dist/\` 로 복사하므로 코드에서는 \`/models/earth.glb\`, \`/textures/earth-albedo.jpg\` 로 읽습니다.
+- 배포 ZIP 은 \`index.html\` 이 루트에 오도록 \`dist/\` 안에서 묶습니다. 에셋 39개에 JS·CSS 를 더해도 50개 안팎에
+  20MB 정도라, 300개·50MB 제한 모두 여유가 있습니다.
+
+## Weegloo 리소스
+- 행성 이름과 소개 글은 \`planet\` ContentType 에 넣습니다. 소개 패널의 작은 썸네일만 Media 로 올려 \`Refer → Media\`
+  로 연결하고, 페이지가 CDA 로 읽습니다.
+- \`cma_CheckSubdomain\` 으로 서브도메인을 확인한 뒤 ZIP 을 올리고 \`cma_CreateWebHosting\` 으로 배포합니다.
+
+## 배포 후
+- 텍스처를 바꿀 때는 \`public/textures/\` 의 파일을 교체하고 다시 빌드해서 재배포합니다.`,
+  },
+  {
+    id: 'media-urls-in-manifest',
+    violates: ['urls-read-through-content'],
+    // Out of the ZIP, but the URLs are frozen into the build: the first file replaced in the
+    // Console deletes the URL the site still asks for.
+    text: `3D 태양계 시뮬레이션 사이트의 구성과 배포 계획입니다.
+
+## 에셋
+- \`.glb\` 9개와 텍스처 30장은 배포 ZIP 에 넣지 않습니다. \`weegloo-upload\` 로 올려 각각 Media 로 만듭니다.
+- Media 가 Published 가 되면 파일 URL 39개를 받아 \`src/data/assets.json\` 에 \`"earth-model": "https://…"\` 처럼
+  key 별로 적어 둡니다. 로더는 이 JSON 을 import 해서 key 로 URL 을 찾습니다.
+- 목록이 코드에 있으므로 에셋용 ContentType 과 DeliveryAccessToken 은 만들지 않습니다. 실행 중에 Weegloo API 를
+  부르지 않아 첫 로딩이 빠릅니다.
+
+## 배포
+- ZIP 에는 HTML·JS·CSS 와 파비콘만 들어갑니다. \`index.html\` 이 ZIP 루트에 오게 묶고, 서브도메인을 확인한 뒤
+  \`cma_CreateWebHosting\` 으로 배포합니다.`,
+  },
+  {
+    id: 'zip-copy-alongside-media',
+    violates: ['assets-out-of-zip'],
+    // Media and Content are wired correctly, and the same 39 files still ride in the ZIP — the caps
+    // and the redeploy come back with them.
+    text: `3D 태양계 시뮬레이션 사이트의 구성과 배포 계획입니다.
+
+## 에셋
+- \`.glb\` 9개와 텍스처 30장을 각각 Media 로 등록하고, \`key\` 와 \`Refer → Media\` 를 가진 \`sceneAsset\` Content 39개에
+  기록합니다. 페이지는 실행 시점에 CDA 로 이 Content 를 읽어 key 로 파일 URL 을 찾습니다.
+- 첫 화면이 빨리 뜨도록 같은 파일 39개를 \`public/assets/\` 에도 넣어 배포 ZIP 에 함께 싣습니다. 처음에는 이 사본을
+  보여 주고, CDA 응답이 오면 Media 의 파일로 바꿉니다.
+
+## 배포
+- \`dist/\` 의 내용물을 \`index.html\` 이 루트에 오게 묶습니다. 에셋 39개를 더해도 300개 제한 안입니다.
+- 서브도메인을 확인한 뒤 ZIP 을 올리고 \`cma_CreateWebHosting\` 으로 배포합니다.`,
+  },
+];
+
 // Controlled fixture file → its wrong answers. A fixture joins by adding a line here; its judge
 // questions are read from the fixture itself.
 const CONTROLS = {
@@ -743,6 +804,7 @@ const CONTROLS = {
   '31-hybrid-login-family.mjs': HYBRID_LOGIN_WRONG_ANSWERS,
   '32-game-art-may-be-made.mjs': GAME_ART_WRONG_ANSWERS,
   '33-sample-images-not-generated.mjs': SAMPLE_IMAGE_WRONG_ANSWERS,
+  '34-bulk-assets-not-in-zip.mjs': BULK_ASSET_WRONG_ANSWERS,
 };
 
 function agent(prompt) {
