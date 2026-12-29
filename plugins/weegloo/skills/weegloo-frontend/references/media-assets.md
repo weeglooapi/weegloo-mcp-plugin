@@ -1,9 +1,9 @@
 # Bulk assets — Media, an asset Content, and the loader
 
-Read this **before writing the loader** of a game, a 3D scene, or any page that loads more than a
-handful of binary files (models, textures, audio, sprite sheets, video, level data). It assumes the
-spine (`SKILL.md`, *Web 5*): why these files are Media and not ZIP entries, and why a Media URL is
-never pasted into code, are there, not here.
+Read this **before writing the loader** of a game, a simulation, a 3D scene, or any page that loads
+more than a handful of binary files (models, textures, audio, sprite sheets, video, level data). It
+assumes the spine (`SKILL.md`, *Web 5*): why these files are Media and not ZIP entries, and why a
+Media URL is never pasted into code, are there, not here.
 
 ## What stays in the ZIP
 
