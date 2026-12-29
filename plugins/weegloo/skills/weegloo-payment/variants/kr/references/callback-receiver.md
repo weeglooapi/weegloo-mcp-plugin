@@ -69,7 +69,7 @@ the rest. **The one exception here is the Toss 가상계좌 deposit:** its body 
 so the call to Toss *is* its verification — bounded inside Toss's timeout in the section at the end.
 
 ```jsonc
-{ "type": "Signature", "name": "verified", "algorithm": "SHA256",
+{ "type": "Signature", "name": "verified", "algorithm": "HmacSHA256",
   "secret": "{ /secrets/WEBHOOK_SIGNING_SECRET }",
   "value": "{ /rawPayload }",
   "expected": "{ /headers/x-provider-signature }" },
@@ -111,7 +111,8 @@ any provider:
 | Signed message joins values from **separate** headers | `Signature` over `"{ /headers/a }.{ /headers/b }.{ /rawPayload }"` |
 | **Keyless** salted digest — a hash of concatenated fields *including* a shared secret | `Hash` with `encoding` matching the provider's form + compare with `$===` |
 | Legacy `MD5(…)` digest | `Hash` with `algorithm: "MD5"`, `encoding` matching the provider's form |
-| Asymmetric signature (RSA/ECDSA), or a scheme requiring a fetched certificate | **not covered** — `Signature` is keyed-hash only; use shape A instead |
+| Asymmetric signature (RSA, ECDSA or Ed25519) checked with a public key the provider publishes | `Signature` with `algorithm` `RsaSHA256` / `EcdsaSHA256` / `Ed25519` (or the `SHA384` / `SHA512` forms) and that **public key** as `secret` |
+| A scheme requiring a certificate or key fetched per delivery | **not covered** — use shape A instead |
 
 **Packed header, end to end** — the header here holds `t=<timestamp>,v1=<hex>` and the signed message
 is `"{timestamp}.{body}"`; adapt the pattern and the assembled message to the scheme you read:
@@ -121,7 +122,7 @@ is `"{timestamp}.{body}"`; adapt the pattern and the assembled message to the sc
   "pattern": "^t=(\\d+),v1=([0-9a-f]{64})$",
   "value": "{ /headers/x-provider-signature }" },
 
-{ "type": "Signature", "name": "verified", "algorithm": "SHA256",
+{ "type": "Signature", "name": "verified", "algorithm": "HmacSHA256",
   "secret": "{ /secrets/WEBHOOK_SIGNING_SECRET }",
   "value": "{ /sig/1 }.{ /rawPayload }",
   "expected": "{ /sig/2 }" },
@@ -138,11 +139,10 @@ is `"{timestamp}.{body}"`; adapt the pattern and the assembled message to the sc
 ```
 
 `Hash` takes the secret inside `value` as `{ /secrets/<key> }`, wherever that scheme puts it, and caps the resolved `value` at
-**128 characters**, checked when the statement runs, not at save (over ⇒ it fails with `422`) — so
-size it by the longest value every field and the key can take, not by one test delivery. A scheme
-that can exceed it is **not covered**, like the asymmetric row: `Signature` is an HMAC, a different
-code from a plain digest, and the field list is the provider's to fix, not yours — use shape A
-instead. Statement fields, `Capture` indexing and the other caps are `weegloo-script`'s.
+**65,536 characters**, checked when the statement runs, not at save (over ⇒ it fails with `422`).
+`Signature` cannot stand in for a keyless digest — it checks an HMAC or a public-key signature, a
+different code from a plain digest. Statement fields, `Capture` indexing and the other caps are
+`weegloo-script`'s.
 
 ## B-4. Replay window
 
