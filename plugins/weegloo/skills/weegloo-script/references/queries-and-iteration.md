@@ -198,7 +198,7 @@ already made stay made. Split work that cannot fit into runs that can (the job p
 - An empty **`ResourceForEach` `onEach`** block (empty `If`/`Loop`/`Try`/`Parallel` bodies are fine).
 - A binding **`name`** that is not `^[a-zA-Z0-9_-]+$` (no `/`, `~`, dots, spaces or other
   punctuation), is duplicated, or shadows a reserved root
-  (`payload`/`rawPayload`/`headers`/`params`/`method`/`now`/`vars`/`error`).
+  (`payload`/`rawPayload`/`headers`/`params`/`method`/`now`/`vars`/`error`/`secrets`).
 - A **`:self`** filter while **`anonymousCallEnabled`** is true — **`WGL400061`**.
 - A `Regex` `pattern` over 128 chars, or one that does not compile (**the whole run fails before any
   statement executes**, including a pattern in a branch that would never be taken).

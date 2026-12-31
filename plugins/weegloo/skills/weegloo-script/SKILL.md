@@ -136,8 +136,9 @@ cap **2**; retries only on status ≥ 400), `ignoreStatusCode` (default `false`)
   `;charset=`-insensitive). None ⇒ **JSON**. **`application/x-www-form-urlencoded`** ⇒ nested keys
   flattened into brackets (`{"user":{"name":"kim"}}` → `user[name]=kim`), arrays indexed (`tags[0]=a`),
   `null` empty (`memo=`), percent-encoded UTF-8 — what an OAuth **token endpoint** wants.
-  **`text/plain`** ⇒ the bare value, unquoted. **Any other declared type keeps its header and sends JSON.** A body the declared type cannot carry is sent under
-  one that can**, so the header never describes a body that is not there.
+  **`text/plain`** ⇒ the bare value, unquoted. **Any other declared type keeps its header and sends
+  JSON.** **A body the declared type cannot carry is sent under one that can**, so the header never
+  describes a body that is not there.
 - **`Content-Length` cannot be declared** in `headers` (rejected at save) — the platform sets it from
   the body it actually sends.
 - **`responseType` decides what `body` is:** `Json` parses it (`{ /resp/body/items/0/id }`) and

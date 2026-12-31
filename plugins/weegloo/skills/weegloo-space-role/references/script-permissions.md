@@ -81,10 +81,8 @@ Script. Full patterns: **`weegloo-script`**.
 
 **Author Scripts as a broadly-permissioned admin; keep end users to `Execute` only.**
 
-> **Deleted as duplicate:** the save-time *author gate* blockquote (the author's role needs an
-> unconditional `Allow` per action, `WGL403015`, the Content-`Create` exception, `ResourceCount`)
-> is owned by `weegloo-script` → `SKILL.md` (*Secrets & auth* → *Author gate*) and summarised by
-> the always-loaded rule `weegloo-api-endpoints` (*SpaceRole & ServiceUserRole*).
+What the author's role must hold for the Script to save (an unconditional `Allow` per action, else
+`WGL403015`), with its exceptions: **`weegloo-script`** → `SKILL.md` (*Secrets & auth* → *Author gate*).
 
 ---
 
