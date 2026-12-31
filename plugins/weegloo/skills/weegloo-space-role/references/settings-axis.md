@@ -58,9 +58,5 @@ That table is the complete set. `settings` accepts these names only — anything
   The whole axis is **token-gated as well as role-gated**, so a settings action on the wrong
   credential changes nothing.
 
-> **Deleted as duplicate:** the token-type gate paragraph (which credentials are refused on every
-> `SETTING_*` row, and why adding a settings action never unblocks one) is owned by the
-> always-loaded rules `weegloo-global-rules` (*SpaceAccessToken (security — Space-scoped read/write
-> token; hard gate)*) and `weegloo-api-endpoints` (*SpaceRole & ServiceUserRole — permission
-> filters (`createdBy`, `:self`)*) — only a console login session or a Personal Access Token reaches
-> the axis. Full model: **`weegloo-space-access-token`**.
+Only a console login session or a Personal Access Token reaches the axis; adding a settings action
+never unblocks any other credential. Full model: **`weegloo-space-access-token`**.

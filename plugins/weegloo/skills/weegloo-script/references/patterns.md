@@ -1,4 +1,4 @@
-# Script patterns — the five non-outbound shapes
+# Script patterns — the six non-outbound shapes
 
 Read this when the task is **not** "call an external API and write the result back" (that one is
 complete in `SKILL.md`), but one of the shapes below. Each is a situation where client-side
@@ -96,7 +96,7 @@ see `verify-callbacks.md`.
   "where": { "fields.postId": { "eq": "{ /payload/postId }" } }, "name": "cred" },
 { "type": "If", "condition": { "or": [
     { "==": [ "{ /cred }", null ] },
-    { "!=": [ "{ /cred/fields/password/en-US }", "{ /payload/password }" ] } ] },
+    { "!==": [ "{ /cred/fields/password/en-US }", "{ /payload/password }" ] } ] },
   "then": [ { "type": "Return", "isError": true, "statusCode": 403,
               "value": { "ok": false, "error": "bad-password" } } ] },
 { "type": "ResourcePatch", "resource": "Content", "target": { "sys": { "id": "{ /payload/postId }" } },
@@ -122,3 +122,60 @@ Two consequences of running without a caller: the `Return` value goes nowhere (p
 keeping), and a Script's own writes are **silent** by default (`propagateEvents: false`), which is
 what stops a Webhook-run Script from re-triggering itself. Set `propagateEvents: true` only on the
 writes that genuinely must fan out — and check you are not building a loop.
+
+## 6. Verification code — issue it, then check it
+
+Proving that the caller controls an email address takes **two Scripts**: one makes the code and mails
+it, the other checks what the caller typed. Both the making and the comparing stay in the Script — a
+browser that knows the code proves nothing. Six digits are only a million possibilities, so the
+**expiry and the attempt limit below are what makes the code safe**, and nothing adds them for you.
+
+The code gets a ContentType of its own (`ct_verification`): `email` (`LongText`), `code`
+(`ShortText`), `expiresAt` and `attempts` (`Long`). `en-US` stands for the space default locale.
+
+```jsonc
+// Issue — payload { email }
+{ "type": "Random", "name": "code", "format": "Digits", "length": 6 },
+{ "type": "ResourceCreate", "name": "issued", "resource": "Content",
+  "contentType": { "sys": { "id": "ct_verification" } }, "publish": false,
+  "fields": { "email":     { "en-US": "{ /payload/email }" },
+              "code":      { "en-US": "{ /code }" },
+              "expiresAt": { "en-US": { "$+": [ "{ /now/seconds }", 300 ] } },
+              "attempts":  { "en-US": 0 } } },
+{ "type": "EmailSend", "account": { "sys": { "id": "<emailAccountId>" } }, "to": "{ /payload/email }",
+  "subject": "Your verification code", "body": "<p>Your code is <b>{ /code }</b>.</p>" },
+{ "type": "Return", "value": { "verificationId": "{ /issued/sys/id }" } }    // never the code itself
+```
+
+```jsonc
+// Check — payload { verificationId, code }
+{ "type": "ResourceRead", "name": "issued", "resource": "Content",
+  "target": { "sys": { "id": "{ /payload/verificationId }" } } },
+{ "type": "If", "condition": { "or": [
+    { "!==": [ "{ /issued/sys/contentType/sys/id }", "ct_verification" ] },
+    { ">=": [ "{ /issued/fields/attempts/en-US }", 5 ] },
+    { ">": [ "{ /now/seconds }", "{ /issued/fields/expiresAt/en-US }" ] } ] },
+  "then": [ { "type": "Return", "isError": true, "statusCode": 410, "value": { "reason": "expired" } } ] },
+{ "type": "ResourcePatch", "resource": "Content", "target": { "sys": { "id": "{ /issued/sys/id }" } },
+  "version": "{ /issued/sys/version }", "publish": false,
+  "fields": { "attempts": { "en-US": { "$+": [ "{ /issued/fields/attempts/en-US }", 1 ] } } } },
+{ "type": "If", "condition": { "!==": [ "{ /issued/fields/code/en-US }", "{ /payload/code }" ] },
+  "then": [ { "type": "Return", "isError": true, "statusCode": 400, "value": { "reason": "wrong code" } } ] },
+{ "type": "ResourceDelete", "resource": "Content", "target": { "sys": { "id": "{ /issued/sys/id }" } } },
+// … the write this code unlocks goes HERE, in this Script …
+{ "type": "Return", "value": { "verified": true } }
+```
+
+- ⚠️ **The member's own role must not reach this ContentType, for reading or writing.** The row counts
+  as created by the caller, so a `createdBy :self` rule with no `contentType` exposes the code even as
+  a draft.
+- **Count the attempt before comparing, under `version`.** Of several guesses sent at once only one
+  passes the patch and the rest fail with a conflict, so parallel calls cannot outrun the limit.
+- **Compare with `===` / `!==`**, and have the caller send the code as a **string**: a JSON number never
+  matches.
+- **`publish: false` on both writes** keeps the code out of CDA / ACDA; **deleting the row on success**
+  makes the code single-use, and it deletes directly because it was never published.
+- **`verificationId` is caller input** and `ResourceRead` takes any Content id — hence the ContentType
+  check on the row it returned.
+- **Limit how often one address is sent a code.** Each new code starts its attempts at zero, so
+  unlimited re-issuing undoes the attempt limit — and mails a stranger as often as the caller likes.

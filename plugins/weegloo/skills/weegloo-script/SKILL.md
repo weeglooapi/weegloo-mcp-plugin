@@ -19,7 +19,8 @@ caller already holds) — that is client code, and every run spends the Organiza
 is one of these rather than an outbound API call: ordered **all-or-nothing** multi-step work with
 `Try`/`catch` compensation; **concurrency-safe** writes to a shared row (`version` optimistic
 locking); **privilege delegation** (a low-privilege caller performs ONE privileged operation);
-**secret-gated** edit/delete for anonymous callers (the anonymous-board password gate).
+**secret-gated** edit/delete for anonymous callers (the anonymous-board password gate); issuing and
+checking a **verification code**.
 
 ## Mental model — and which plane
 
@@ -125,12 +126,19 @@ id a Content's `Refer` holds, and never look one up with `ResourceFind` / `Resou
 cap **2**; retries only on status ≥ 400), `ignoreStatusCode` (default `false`), `responseType`
 (**`Json`** default | `Text`). Binds **`{ status, body, headers }`**.
 
+- **`url` is sent exactly as written — nothing in it is encoded.** A value that may hold a space, `&`,
+  `=`, `/` or non-ASCII text (a search keyword, a name) goes through **`Encode`** first —
+  `{ "type": "Encode", "name": "q", "algorithm": "UrlComponent", "value": "{ /payload/keyword }" }` —
+  and `url` takes the result: `"https://api.example.com/search?q={ /q }"`. Encode **one value at a
+  time, never the whole URL**; a blank value fails the statement `400`, so put an optional parameter
+  behind an `If`. Detail: `references/sign-and-encrypt.md`.
 - **A `Content-Type` header decides how `body` is serialized** (no separate field; case- and
   `;charset=`-insensitive). None ⇒ **JSON**. **`application/x-www-form-urlencoded`** ⇒ nested keys
   flattened into brackets (`{"user":{"name":"kim"}}` → `user[name]=kim`), arrays indexed (`tags[0]=a`),
   `null` empty (`memo=`), percent-encoded UTF-8 — what an OAuth **token endpoint** wants.
-  **`text/plain`** ⇒ the bare value, unquoted. **Any other declared type keeps its header and sends JSON.** A body the declared type cannot carry is sent under
-  one that can**, so the header never describes a body that is not there.
+  **`text/plain`** ⇒ the bare value, unquoted. **Any other declared type keeps its header and sends
+  JSON.** **A body the declared type cannot carry is sent under one that can**, so the header never
+  describes a body that is not there.
 - **`Content-Length` cannot be declared** in `headers` (rejected at save) — the platform sets it from
   the body it actually sends.
 - **`responseType` decides what `body` is:** `Json` parses it (`{ /resp/body/items/0/id }`) and
@@ -177,7 +185,7 @@ For a provider that wants a JWT signed with your private key — a Google **serv
 key (a key file's `private_key` stored with its line breaks as literal `\n` saves fine and fails every
 run), and the full failure list.
 
-### `ParseJson`, `SetVar`, `Cache`, `EmailSend`
+### `ParseJson`, `SetVar`, `Random`, `Cache`, `EmailSend`
 
 - **`ParseJson`** — turn a **JSON string into a value** you can address with pointers. `value` (the
   text), **`name` required**. Use it wherever JSON arrives *inside* a string: an LLM's structured
@@ -186,6 +194,15 @@ run), and the full failure list.
   case — catch with `Try`); blank text fails too; a value already an object/array binds unchanged.
 - **`SetVar`** — `var` (read as `{ /vars/<var> }`), `value` (may reference itself to **accumulate**).
   Max **10**.
+- **`Random`** — generate a value and bind it as text; **`name` required**. `format`: **`UuidV4`**
+  (entirely random — a token, anything that must not be guessed) | **`UuidV7`** (starts with the time
+  it was made, so sorting as text gives creation order; it reveals that time, so never a secret) |
+  **`Digits`** (a verification code — leading zeros kept, too short to be an identifier). `length` is
+  for `Digits` only: a literal number **1–64**, not a value expression, omitted ⇒ **6**. Every
+  `{ /<name> }` reads the same value; a statement that runs again (in a `Loop`) makes a new one.
+  ⚠️ **Nothing expires a verification code or counts the tries but your Script**: store an expiry and
+  an attempt count, compare with **`===`**, and keep the caller's role off the ContentType that holds
+  the code. Read **`references/patterns.md`** §6 before writing one.
 - **`Cache`** — short-lived store **private to one Script**, to skip work it already did. `action`
   `Set`/`Get`/`Delete`; `key` is a **literal, never a value expression** (a caller-chosen key would
   read another caller's run); `ttl` **1–30**s (default 5); `defaultValue` is what `Get` binds on a
@@ -213,8 +230,9 @@ run), and the full failure list.
 > callback) rather than calling out, or before enabling `anonymousCallEnabled`.
 >
 > **Signing or encrypting what the Script sends** — `Hash` makes an HMAC or a private-key signature,
-> `Encode` / `Decode` do Base64, AES and RSA-OAEP: **`references/sign-and-encrypt.md`**. Read it when
-> an outbound request must carry a signature, or a value must be encrypted, decrypted or Base64-encoded.
+> `Encode` / `Decode` do Base64, AES, RSA-OAEP and the percent-encoding of a URL value:
+> **`references/sign-and-encrypt.md`**. Read it when an outbound request must carry a signature, or a
+> value must be encrypted, decrypted or encoded.
 
 ### Resource reads (`requiredAction: Read`)
 
@@ -537,9 +555,10 @@ on create, alongside every **other non-optional locale** the space defines — `
 
 ## References
 
-- **`references/patterns.md`** — the five non-outbound shapes: all-or-nothing work with compensation,
-  `version` optimistic locking, privilege delegation, and the secret-gated anonymous-board
-  edit/delete. Read it when the task is one of those rather than an outbound API call.
+- **`references/patterns.md`** — the six non-outbound shapes: all-or-nothing work with compensation,
+  `version` optimistic locking, privilege delegation, the secret-gated anonymous-board edit/delete,
+  an event-driven external call, and issuing and checking a verification code. Read it when the task
+  is one of those rather than an outbound API call.
 - **`references/queries-and-iteration.md`** — `ResourceForEach` / `ResourceCount` in full, Advanced
   Search (`advanced`) in full, the limits table and save-time validation. Read it when the Script
   searches, iterates or counts, or is large enough that the run budget matters.
@@ -547,8 +566,8 @@ on create, alongside every **other non-optional locale** the space defines — `
   the sender (`asResponse`, form and text bodies, `/params`, `Any`) and the anonymous endpoint. Read it
   when the Script *receives* a request from a third party instead of sending one.
 - **`references/sign-and-encrypt.md`** — `Hash` as an HMAC or private-key signature on what the Script
-  sends, and `Encode` / `Decode` (Base64, AES, RSA-OAEP). Read it before a Script signs an outbound
-  request or encrypts, decrypts or Base64-encodes a value.
+  sends, and `Encode` / `Decode` (Base64, `UrlComponent`, AES, RSA-OAEP). Read it before a Script
+  signs an outbound request or encrypts, decrypts or encodes a value.
 - **`references/signed-jwt.md`** — the `JWT` statement in full: the service-account token exchange,
   storing the private key, what fails at run time. Read it before a Script signs a token for an
   outbound call.

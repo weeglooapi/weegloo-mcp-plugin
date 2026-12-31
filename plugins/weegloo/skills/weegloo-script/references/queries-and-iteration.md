@@ -167,6 +167,7 @@ are not searchable at all) — `weegloo-create-content-type`.
 | `Signature` `value` — **resolved** message | **65,536 chars** (over ⇒ statement fails, `422`) |
 | `Hash` `value` — **resolved** message | **65,536 chars** (over ⇒ statement fails, `422`) |
 | `Encode` `value` — **resolved** text | **65,536 chars** (over ⇒ statement fails, `422`) |
+| `Random` `length` — `Digits` only, as authored | **1–64** (omitted ⇒ 6; outside it, or on a UUID `format`, rejected at save) |
 | `Return` `headers` (with `asResponse`) — names + values | **2,048 bytes** (over ⇒ the run fails) |
 | `Regex` `pattern` — as authored | **128 chars** (rejected at save) |
 | `Regex` `value` — **resolved** text | **10,240 chars** (over ⇒ statement fails) |
@@ -197,7 +198,7 @@ already made stay made. Split work that cannot fit into runs that can (the job p
 - An empty **`ResourceForEach` `onEach`** block (empty `If`/`Loop`/`Try`/`Parallel` bodies are fine).
 - A binding **`name`** that is not `^[a-zA-Z0-9_-]+$` (no `/`, `~`, dots, spaces or other
   punctuation), is duplicated, or shadows a reserved root
-  (`payload`/`rawPayload`/`headers`/`params`/`method`/`now`/`vars`/`error`).
+  (`payload`/`rawPayload`/`headers`/`params`/`method`/`now`/`vars`/`error`/`secrets`).
 - A **`:self`** filter while **`anonymousCallEnabled`** is true — **`WGL400061`**.
 - A `Regex` `pattern` over 128 chars, or one that does not compile (**the whole run fails before any
   statement executes**, including a pattern in a branch that would never be taken).

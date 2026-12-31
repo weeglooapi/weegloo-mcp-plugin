@@ -165,8 +165,8 @@ order:
   published by staff in the console. The storefront reads it over CDA; the buyer's role needs no
   write on it, because this Script reads it with its author's authority.
 - **This Script**, `method: "Post"`, authored as an admin (the author gate, `weegloo-script`). The
-  page sends only *what* is bought — `orderId` (`crypto.randomUUID()` on the page: a Script has no
-  source of randomness), `productId`, `quantity` — never what it costs:
+  page sends only *what* is bought — `orderId` (`crypto.randomUUID()` on the page), `productId`,
+  `quantity` — never what it costs:
 
   ```jsonc
   { "type": "ResourceRead", "name": "product", "resource": "Content",
