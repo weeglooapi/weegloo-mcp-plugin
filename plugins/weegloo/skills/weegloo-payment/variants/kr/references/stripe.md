@@ -201,7 +201,7 @@ the buyer chose.
 
 ```js
 // 1. send WHAT is being bought — never a price, never an order row: the Script prices it and
-//    creates the order (§6b). The id is made here because a Script has no randomness.
+//    creates the order (§6b), under the id made here.
 const orderId = crypto.randomUUID();
 const res = await fetch(
   `https://script.weegloo.com/v1/spaces/${SPACE_ID}/scripts/${CREATE_SESSION_SCRIPT_ID}/execute`,

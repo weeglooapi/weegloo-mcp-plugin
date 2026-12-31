@@ -167,6 +167,7 @@ are not searchable at all) — `weegloo-create-content-type`.
 | `Signature` `value` — **resolved** message | **65,536 chars** (over ⇒ statement fails, `422`) |
 | `Hash` `value` — **resolved** message | **65,536 chars** (over ⇒ statement fails, `422`) |
 | `Encode` `value` — **resolved** text | **65,536 chars** (over ⇒ statement fails, `422`) |
+| `Random` `length` — `Digits` only, as authored | **1–64** (omitted ⇒ 6; outside it, or on a UUID `format`, rejected at save) |
 | `Return` `headers` (with `asResponse`) — names + values | **2,048 bytes** (over ⇒ the run fails) |
 | `Regex` `pattern` — as authored | **128 chars** (rejected at save) |
 | `Regex` `value` — **resolved** text | **10,240 chars** (over ⇒ statement fails) |
