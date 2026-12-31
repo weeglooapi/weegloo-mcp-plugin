@@ -20,6 +20,12 @@ Two pieces, always in this order:
 
 The account must exist first, so vendor selection (below) is the **first** decision, not the last.
 
+**Mailing a verification code or a magic link?** The secret inside it is made in the Script too, by a
+**`Random`** statement (`Digits` for a code, `UuidV4` for a link token) — never in the browser. Its
+expiry, its attempt limit and a strict `===` comparison are the Script's to write as well; nothing
+adds them for you. **`weegloo-script`** → its `references/patterns.md` §6 is the worked pair of Scripts
+(issue, check): read it before writing either one.
+
 `EmailAccount` is a Weegloo-User plane resource, **not** an ACMA/ServiceUser one. A Weegloo User
 Bearer or a Personal Access Token can manage it — a `SpaceAccessToken` cannot (see *Permission*).
 
